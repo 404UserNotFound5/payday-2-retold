@@ -1,0 +1,6 @@
+<dynamic_object>
+	<diesel orientation_object="rp_muralha_ombro_e" materials="units/iat/esquadroes/muralha_ombro_e" />
+	<graphics>
+		<object enabled="true" name="g_muralha_ombro_e" />
+	</graphics>
+</dynamic_object>

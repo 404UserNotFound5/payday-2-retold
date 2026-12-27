@@ -1,0 +1,6 @@
+<dynamic_object>
+	<diesel orientation_object="rp_mira_radio" materials="units/iat/esquadroes/mira_radio" />
+	<graphics>
+		<object enabled="true" name="g_mira_radio" />
+	</graphics>
+</dynamic_object>

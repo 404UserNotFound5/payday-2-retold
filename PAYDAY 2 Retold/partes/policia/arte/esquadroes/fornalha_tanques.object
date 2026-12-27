@@ -1,0 +1,6 @@
+<dynamic_object>
+	<diesel orientation_object="rp_fornalha_tanques" materials="units/iat/esquadroes/fornalha_tanques" />
+	<graphics>
+		<object enabled="true" name="g_fornalha_tanques" />
+	</graphics>
+</dynamic_object>

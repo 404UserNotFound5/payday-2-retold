@@ -1,0 +1,6 @@
+<materials version="3">
+	<material name="mtr_turno_capuz" render_template="generic:DIFFUSE_TEXTURE:NORMALMAP" version="2">
+		<bump_normal_texture file="units/iat/esquadroes/liso_nm"/>
+		<diffuse_texture file="units/iat/esquadroes/turno_capuz_df"/>
+	</material>
+</materials>

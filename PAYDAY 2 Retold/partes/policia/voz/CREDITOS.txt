@@ -1,0 +1,3 @@
+Vozes geradas offline com Piper (rhasspy/piper).
+Lideres dos esquadroes: modelo en_US-libritts_r-medium, treinado no LibriTTS-R (Google, CC BY 4.0). Efeito de radio aplicado depois.
+Central: modelo en_US-ljspeech-high (LJ Speech, dominio publico).

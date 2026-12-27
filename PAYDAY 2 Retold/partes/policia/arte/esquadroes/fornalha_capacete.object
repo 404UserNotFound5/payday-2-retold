@@ -1,0 +1,6 @@
+<dynamic_object>
+	<diesel orientation_object="rp_fornalha_capacete" materials="units/iat/esquadroes/fornalha_capacete" />
+	<graphics>
+		<object enabled="true" name="g_fornalha_capacete" />
+	</graphics>
+</dynamic_object>

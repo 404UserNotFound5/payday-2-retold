@@ -1,0 +1,6 @@
+<dynamic_object>
+	<diesel orientation_object="rp_muralha_capacete" materials="units/iat/esquadroes/muralha_capacete" />
+	<graphics>
+		<object enabled="true" name="g_muralha_capacete" />
+	</graphics>
+</dynamic_object>

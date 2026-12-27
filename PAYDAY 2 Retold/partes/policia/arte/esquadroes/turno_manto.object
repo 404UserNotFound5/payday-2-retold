@@ -1,0 +1,6 @@
+<dynamic_object>
+	<diesel orientation_object="rp_turno_manto" materials="units/iat/esquadroes/turno_manto" />
+	<graphics>
+		<object enabled="true" name="g_turno_manto" />
+	</graphics>
+</dynamic_object>

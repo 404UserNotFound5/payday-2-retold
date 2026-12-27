@@ -1,0 +1,6 @@
+<materials version="3">
+    <material name="logo" render_template="effect:BLEND_ADD:DIFFUSE0_TEXTURE" version="2">
+        <variable value="sun" type="scalar" name="intensity"/>
+        <diffuse_texture file="units/retold/logo_df"/>
+    </material>
+</materials>

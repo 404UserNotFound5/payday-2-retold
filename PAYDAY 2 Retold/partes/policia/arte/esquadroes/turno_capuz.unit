@@ -1,0 +1,6 @@
+<unit type="gen" slot="30">
+	<object file="units/iat/esquadroes/turno_capuz" />
+	<extensions>
+		<extension class="ScriptUnitData" name="unit_data" />
+	</extensions>
+</unit>

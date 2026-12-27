@@ -1,0 +1,6 @@
+<dynamic_object>
+	<diesel orientation_object="rp_matilha_tiras" materials="units/iat/esquadroes/matilha_tiras" />
+	<graphics>
+		<object enabled="true" name="g_matilha_tiras" />
+	</graphics>
+</dynamic_object>

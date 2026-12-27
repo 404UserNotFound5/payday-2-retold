@@ -1,0 +1,8 @@
+PAYDAY 2 Retold
+
+The screen uses VanillaHUD Plus, a separate mod by Test1, LT71 (Bunnie), Kamikaze94 and BangL, with components by Seven and others. It continues WolfHUD.
+Retold does not include or edit any of its files. Its author asked for the two mods to stay separate, so each one keeps its own updates. Retold only applies its changes on top, when the game loads.
+Get it, and thank its authors, at https://modworkshop.net/mod/25629
+
+A tela usa o VanillaHUD Plus, um mod separado de Test1, LT71 (Bunnie), Kamikaze94 e BangL, com componentes de Seven e outros. E a continuacao do WolfHUD.
+O Retold nao inclui nem edita nenhum arquivo dele. O autor pediu que os dois mods ficassem separados, para cada um manter as suas atualizacoes. O Retold so aplica as mudancas dele por cima, quando o jogo abre.

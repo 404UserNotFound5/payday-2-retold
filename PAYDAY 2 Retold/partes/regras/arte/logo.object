@@ -1,0 +1,6 @@
+<dynamic_object>
+    <diesel orientation_object="rp_menu_logo" materials="units/retold/logo" />
+    <graphics>
+        <object enabled="true" name="g_mesh" />
+    </graphics>
+</dynamic_object>

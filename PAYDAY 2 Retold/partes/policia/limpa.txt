@@ -1,0 +1,2 @@
+With this file, the screen only shows danger warnings. Delete it to also get the strategy readouts (F9).
+Com este arquivo, a tela mostra so os avisos de perigo da central. Apague para ver tambem os letreiros de estrategia (F9).

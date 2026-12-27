@@ -1,0 +1,444 @@
+-- SEQUENCIA DE CRIMES ROGUELITE (1.3). As regras; as telas estao em vestir.lua. Desenho e decisoes em plano/ROGUELITE.md.
+-- O save do jogo nao muda: a sequencia vive em mods/saves/retold_sequencia.json, e a Crime Spree normal que estava no save volta como estava se o Retold sair.
+if not Retold then return end
+local S = Retold.seq or { SLOT = { "deck", "colete", "prim", "sec", "granada", "equip" }, CADA = { deck = 10, colete = 5, prim = 3, sec = 3, granada = 5, equip = 5 } }
+Retold.seq = S
+local function L(pt, en) return Retold:L(pt, en) end
+local ARQ = SavePath .. "retold_sequencia.json"
+S.PAGA, S.XP = 100000, 20000 -- cada moeda do pote: dinheiro na mao (contas em ROGUELITE.md) e experiencia (a mesma taxa da Crime Spree normal)
+S.SO_SILENCIO = { kosugi = true, dark = true, fish = true, tag = true }
+
+-- Reforcos da policia: peso 1 leve, 2 medio, 3 pesado; id = modificador do jogo; os ret_ sao nossos e agem pela IA do dono da sala. Todos viajam pela rede do proprio jogo, entao aparecem na sala, na preparacao e no TAB de cada um
+S.REF = {
+	{ k = "gas", p = 1, id = "cloaker_tear_gas", t = { "Gás no corpo", "Gas on the body" }, d = { "Cloaker morto solta gás lacrimogêneo onde caiu, por 10 segundos.", "A dead cloaker releases tear gas where it fell, for 10 seconds." } },
+	{ k = "assalto", p = 1, id = "assault_extender", t = { "Assalto comprido", "Long assault" }, d = { "O assalto dura 50% mais. Cada refém ou joker tira 4% disso, até 8.", "Assaults last 50% longer. Each hostage or joker takes 4% off, up to 8." } },
+	{ k = "socorro", p = 1, id = "medic_deathwish", t = { "Último socorro", "Last aid" }, d = { "Médico que morre cura quem está perto dele.", "A dying medic heals everyone close." } },
+	{ k = "dupla", p = 1, id = "ret_dupla", icone = "crime_spree_dozer_explosion", t = { "Sabotagem em dupla", "Sabotage in pairs" }, d = { "Vêm dois à broca: um desliga, o outro cobre.", "Two come for the drill: one shuts it down, the other covers." } },
+	{ k = "ficha", p = 2, id = "ret_ficha", icone = "crime_spree_pager", t = { "Ficha na polícia", "Police record" }, d = { "A polícia começa o heist já sabendo a sua arma e o seu jeito de jogar.", "Police start the heist knowing your weapon and playstyle." } },
+	{ k = "fuga", p = 2, id = "ret_fuga", icone = "crime_spree_taser_overcharge", t = { "Cerco na fuga", "Escape blocked" }, d = { "Na hora de sair, um grupo já espera no caminho da fuga.", "When it's time to leave, a group is already waiting on the way out." } },
+	{ k = "pesada", p = 2, id = "heavies", t = { "Só tropa pesada", "Heavies only" }, d = { "Quem viria de colete leve vem de pesado.", "Every light officer comes as a heavy." } },
+	{ k = "atirador", p = 2, id = "heavy_sniper", t = { "Atirador na tropa", "Marksman in the ranks" }, d = { "1 em cada 20 pesados vem com rifle de longo alcance.", "1 in 20 heavies carries a long range rifle." } },
+	{ k = "capitao", p = 2, id = "shield_phalanx", t = { "Escudos do Capitão", "Captain's shields" }, d = { "Os escudos comuns viram os do Capitão Winters.", "Regular shields become Captain Winters' shields." } },
+	{ k = "elite", p = 3, id = "ret_elite", icone = "crime_spree_no_hurt", t = { "Polícia de elite", "Elite police" }, d = { "A IA sobe para o nível brutal: espera menos e ataca com mais gente junta.", "The AI goes up to brutal: waits less and attacks in bigger numbers." } },
+	{ k = "dozer", p = 3, desde = 7, id = "dozer_medic", t = { "Dozer médico", "Medic dozer" }, d = { "Entra um dozer que cura os outros.", "Adds a dozer that heals the others." } },
+	{ k = "descanso", p = 3, id = "ret_descanso", icone = "crime_spree_medic_speed", t = { "Sem descanso", "No rest" }, d = { "O próximo esquadrão vem na metade do tempo. Ainda um de cada vez.", "The next squad comes in half the time. Still one at a time." } }
+}
+S.PESO = { { "leve", "light" }, { "médio", "medium" }, { "pesado", "heavy" } }
+S.RARO = { [1] = { "comum", "common" }, [2] = { "comum", "common" }, [3] = { "incomum", "uncommon" }, [4] = { "rara", "rare" }, [6] = { "épica", "epic" }, [8] = { "lendária", "legendary" } }
+S.NOME = { deck = { "Baralho", "Perk deck" }, colete = { "Colete", "Armor" }, prim = { "Primária", "Primary" }, sec = { "Secundária", "Secondary" }, granada = { "Arremessável", "Throwable" }, equip = { "Equipamento", "Deployable" } }
+function S:t(x) return x and L(x[1], x[2]) or "" end
+function S:ref(k) for _, x in ipairs(self.REF) do if x.k == k then return x end end end
+
+-- ---------- estado ----------
+local function rnd(n) return math.random(n) end
+local function tem(l, v) for _, x in ipairs(l or {}) do if x == v then return true end end return false end
+local function sorteia(l, n, fora)
+	local p, r = {}, {}
+	for _, x in ipairs(l) do if not tem(fora, x) then p[#p + 1] = x end end
+	while #r < n and #p > 0 do r[#r + 1] = table.remove(p, rnd(#p)) end
+	return r
+end
+local function copia(t) if type(t) ~= "table" then return t end local r = {} for k, v in pairs(t) do r[k] = copia(v) end return r end
+function S:ligada() return Retold.tela.sequencia ~= false end
+function S:guarda_arquivo()
+	Global.retold_seq = self.E
+	local a = io.open(ARQ, "w")
+	if a then a:write(json.encode({ v = 1, E = self.E or false })) a:close() end
+end
+function S:le_arquivo()
+	if Global.retold_seq ~= nil then self.E = Global.retold_seq or nil return end
+	local a = io.open(ARQ, "r")
+	if a then
+		local ok, d = pcall(json.decode, a:read("*all"))
+		a:close()
+		self.E = ok and type(d) == "table" and type(d.E) == "table" and d.E or nil
+	end
+	if self.E then for _, k in ipairs({ "B", "O", "pos", "POL", "prox" }) do self.E[k] = type(self.E[k]) == "table" and self.E[k] or {} end self.E.B.sk = self.E.B.sk or {} end
+	Global.retold_seq = self.E or false
+end
+function S:dono() return Network and Network:is_server() or Global.game_settings and Global.game_settings.single_player or false end
+-- Vale agora? No modo Crime Spree, sendo dono da sala, ou convidado de um dono que tambem tem o Retold
+function S:vale()
+	if not self:ligada() or not managers.crime_spree or not managers.crime_spree:is_active() then return false end
+	return self:dono() or Global.retold_seq_dono == true
+end
+-- o que o dono da sala mandou: { h, POL, sel }. Quem e convidado mostra isto, e nao a propria lista
+function S:da_sala() return not self:dono() and Global.retold_seq_sala or nil end
+function S:policia() local d = self:da_sala() return d and d.POL or self.E and self.E.POL or {} end
+function S:heist_da_vez() local d = self:da_sala() return (d and d.h or self.E and self.E.h or 0) + 1 end
+function S:anuncia(forca)
+	if not self:dono() or not self.E or not LuaNetworking or not managers.network or not managers.network:session() or not managers.crime_spree:is_active() then return end
+	local E = self.E
+	-- texto curto, porque a rede dos mods passa pelo chat do jogo: heist;escolhido;reforco marcado;reforcos;heists
+	local function num(k) for i, x in ipairs(self.REF) do if x.k == k then return i end end return 0 end
+	local p = {}
+	for i, k in ipairs(E.POL) do p[i] = num(k) end
+	local t = table.concat({ E.h, E.qual or 0, E.pol and E.polPos and num(E.pol[E.polPos]) or 0, #p > 0 and table.concat(p, ".") or 0, table.concat(E.fim and {} or E.prox, ".") }, ";")
+	if t == self.dito and not forca then return end
+	self.dito = t
+	LuaNetworking:SendToPeers("retold_seq", t)
+end
+-- convidado: chegou o aviso do dono. Sem sequencia propria, comeca uma agora
+function S:ouve(t)
+	local h, qual, sel, pol, prox = tostring(t):match("^(%d+);(%d+);(%d+);([%d%.]*);([%w_%.]*)$")
+	h = tonumber(h)
+	if not h or h > 9999 then return end
+	local d = { h = h, qual = tonumber(qual), POL = {}, prox = {} }
+	d.sel = (self.REF[tonumber(sel)] or {}).k
+	for n in pol:gmatch("%d+") do local x = self.REF[tonumber(n)] if x and not tem(d.POL, x.k) then d.POL[#d.POL + 1] = x.k end end
+	for id in prox:gmatch("[%w_]+") do if #d.prox < 3 and managers.crime_spree:get_mission(id) then d.prox[#d.prox + 1] = id end end
+	Global.retold_seq_sala, Global.retold_seq_dono = d, true
+	local g = managers.crime_spree and managers.crime_spree._global
+	if g then g.server_modifiers = {} for i, k in ipairs(d.POL) do g.server_modifiers[i] = { id = self:ref(k).id, level = i } end end
+	if not self.E and managers.crime_spree and managers.crime_spree:is_active() then self:novo() end
+	self:espelha()
+	return true
+end
+function S:reforco(k) return self:vale() and self:dono() and self.E and tem(self.E.POL, k) or false end
+
+-- ---------- o que pode aparecer: so o que o proprio jogo diz que esta liberado ----------
+local function dlc(d) if not d then return true end local ok, v = pcall(function() return managers.dlc:is_dlc_unlocked(d) end) return ok and v and true or false end
+local ARMAS_COMECO = { assault_rifle = true, shotgun = true, smg = true, snp = true, lmg = true, pistol = true }
+function S:lista_armas(slot)
+	self.la = self.la or {}
+	if self.la[slot] then return self.la[slot] end
+	local r, quer = {}, slot == "prim" and 2 or 1
+	for id, d in pairs(tweak_data.upgrades.definitions) do
+		local w = d.category == "weapon" and tweak_data.weapon[d.weapon_id or id]
+		local f = d.factory_id
+		if w and f and tweak_data.weapon.factory[f] and w.use_data and w.use_data.selection_index == quer and w.categories and not tem(w.categories, "saw") and dlc(d.dlc) and dlc(w.dlc) and (not w.global_value or dlc(managers.dlc:global_value_to_dlc(w.global_value))) then r[#r + 1] = d.weapon_id or id end
+	end
+	table.sort(r)
+	self.la[slot] = r
+	return r
+end
+function S:comum(id) local c = tweak_data.weapon[id].categories return ARMAS_COMECO[c[1]] and not tem(c, "akimbo") end
+function S:fabrica(id) return managers.weapon_factory:get_factory_id_by_weapon_id(id) end
+function S:calada(a) if not a then return false end local ok, v = pcall(function() return managers.weapon_factory:has_perk("silencer", self:fabrica(a.id), self:planta(a)) end) return ok and v and true or false end
+-- a arma montada: a de fabrica mais os acessorios, na ordem
+function S:planta(a)
+	local f = self:fabrica(a.id)
+	local b = copia(managers.weapon_factory:get_default_blueprint_by_factory_id(f))
+	for _, m in ipairs(a.mods or {}) do if tweak_data.weapon.factory.parts[m] then managers.weapon_factory:change_part_blueprint_only(f, m, b) end end
+	return b
+end
+local BOM = { damage = 3, spread = 1, recoil = 1, extra_ammo = 1, total_ammo_mod = 1, reload = 1 }
+function S:acessorios(id, n, calar)
+	local f = self:fabrica(id)
+	local F = tweak_data.weapon.factory
+	local base = managers.weapon_factory:get_default_blueprint_by_factory_id(f)
+	local por = {}
+	for _, m in ipairs(F[f].uses_parts or {}) do
+		local p, bm = F.parts[m], tweak_data.blackmarket.weapon_mods and tweak_data.blackmarket.weapon_mods[m]
+		if p and bm and not p.unatainable and not p.inaccessible and not bm.is_a_unlockable and (bm.pc or bm.pcs) and not tem(base, m) and dlc(bm.dlc or p.dlc) and p.type ~= "charm" and p.type ~= "bonus" then
+			local nota, cala = 0, p.perks and tem(p.perks, "silencer")
+			for k, v in pairs(p.stats or {}) do nota = nota + (BOM[k] or 0) * (type(v) == "number" and v or 0) end
+			por[p.type] = por[p.type] or {}
+			table.insert(por[p.type], { m = m, n = nota, s = cala })
+		end
+	end
+	local tipos, r, b = {}, {}, copia(base)
+	for t in pairs(por) do tipos[#tipos + 1] = t end
+	table.sort(tipos)
+	if calar then for i, t in ipairs(tipos) do if t == "barrel_ext" then table.insert(tipos, 1, table.remove(tipos, i)) break end end end
+	local primeiro = calar
+	while #r < n and #tipos > 0 do
+		local t = table.remove(tipos, primeiro and 1 or rnd(#tipos))
+		local l = {}
+		for _, x in ipairs(por[t]) do if not primeiro or t ~= "barrel_ext" or x.s then l[#l + 1] = x end end
+		if not calar then local q = {} for _, x in ipairs(l) do if not x.s then q[#q + 1] = x end end l = q end
+		primeiro = false
+		table.sort(l, function(a, c) return a.n == c.n and a.m < c.m or a.n > c.n end)
+		if #l > 0 then
+			local x = l[rnd(math.max(1, math.ceil(#l / 2)))] -- da metade melhor
+			if not managers.weapon_factory:can_add_part(f, x.m, b) and managers.weapon_factory:change_part_blueprint_only(f, x.m, b) then r[#r + 1] = x.m end
+		end
+	end
+	return r
+end
+function S:lista_decks()
+	if self.ld then return self.ld end
+	local r = {}
+	for i, e in ipairs(tweak_data.skilltree.specializations) do
+		local bom = dlc(e.dlc) and #e >= 9
+		for _, c in ipairs(e) do
+			if c.multi_choice then bom = false end -- deck que pede escolha dentro do menu
+			for _, u in ipairs(c.upgrades or {}) do local d = tweak_data.upgrades.definitions[u] if not d or d.category == "grenade" then bom = false end end -- os que ocupam o lugar do arremessavel
+		end
+		if bom then r[#r + 1] = i end
+	end
+	self.ld = r
+	return r
+end
+function S:lista_granadas()
+	if self.lg then return self.lg end
+	local r = {}
+	for id, d in pairs(tweak_data.blackmarket.projectiles) do
+		if d.throwable and not d.ability and not d.base_cooldown and d.max_amount and dlc(d.dlc) and Global.blackmarket_manager.grenades[id] then r[#r + 1] = id end
+	end
+	table.sort(r)
+	self.lg = r
+	return r
+end
+S.EQUIP = { "doctor_bag", "ammo_bag", "first_aid_kit", "trip_mine", "sentry_gun", "ecm_jammer" }
+S.COLETE = { "level_1", "level_2", "level_3", "level_4", "level_5", "level_6", "level_7" }
+function S:lista(slot)
+	if slot == "deck" then return self:lista_decks() elseif slot == "colete" then return self.COLETE elseif slot == "granada" then return self:lista_granadas() elseif slot == "equip" then return self.EQUIP end
+	return self:lista_armas(slot)
+end
+
+-- ---------- pericias ----------
+-- fora: so valem em silencio, ou mudam o que o jogador escolhe no inventario (segundo equipamento, serra)
+S.SEM = { jack_of_all_trades = true, portable_saw = true, carbon_blade = true, cleaner = true, chameleon = true, second_chances = true, jail_workout = true, thick_skin = true }
+local CAT_ARMA = { shotgun = 1, pistol = 1, smg = 1, assault_rifle = 1, lmg = 1, minigun = 1, snp = 1, saw = 1, akimbo = 1, bow = 1, crossbow = 1, grenade_launcher = 1, flamethrower = 1 }
+local CAT_EQ = { { "sentry", "sentry_gun" }, { "trip_mine", "trip_mine" }, { "shape_charge", "trip_mine" }, { "first_aid", "first_aid_kit" }, { "doctor_bag", "doctor_bag" }, { "ammo_bag", "ammo_bag" }, { "ecm", "ecm_jammer" }, { "bodybag", "bodybags_bag" } }
+function S:pericias()
+	if self.lp then return self.lp end
+	local r = {}
+	for _, a in ipairs(tweak_data.skilltree.trees) do for nivel, fila in ipairs(a.tiers or {}) do for _, k in ipairs(fila) do
+		local d = tweak_data.skilltree.skills[k]
+		if d and not self.SEM[k] and not r[k] then
+			local x = { k = k, c = { nivel, ({ 3, 4, 6, 8 })[nivel] }, arma = {}, eq = {}, geral = false }
+			for q = 1, 2 do for _, u in ipairs(d[q] and d[q].upgrades or {}) do
+				local def = tweak_data.upgrades.definitions[u]
+				local cat, eq = def and def.upgrade and def.upgrade.category, nil
+				for _, e in ipairs(CAT_EQ) do if u:find(e[1], 1, true) then eq = e[2] end end
+				if eq then x.eq[eq] = true elseif cat and CAT_ARMA[cat] then x.arma[cat] = true else x.geral = true end
+			end end
+			r[k] = x
+			r[#r + 1] = x
+		end
+	end end end
+	self.lp = r
+	return r
+end
+function S:preco(k, ace) local x = self:pericias()[k] return x and x.c[ace and 2 or 1] or 1 end
+-- quanto a pericia combina com a build: 3 e da sua arma; 2 vale sempre; 1 e de outra arma; 0 nao serviria para nada
+function S:combina(x)
+	local eq = self:atual("equip")
+	if next(x.eq) and not x.eq[eq] and not x.geral and not next(x.arma) then return 0 end
+	if x.eq[eq] then return 3 end
+	if not next(x.arma) then return 2 end
+	for _, s in ipairs({ "prim", "sec" }) do local a = self:atual(s) for _, c in ipairs(a and tweak_data.weapon[a.id].categories or {}) do if x.arma[c] then return 3 end end end
+	return x.geral and 2 or 1
+end
+local function por_peso(l, peso) -- sorteia um indice pelos pesos
+	local soma = 0
+	for i = 1, #l do soma = soma + peso(l[i]) end
+	local v = math.random() * soma
+	for i = 1, #l do v = v - peso(l[i]) if v <= 0 then return i end end
+	return #l
+end
+-- primeiro o preco (raridade), depois a pericia daquele preco: as caras quase nao saem no comeco e se igualam no heist 10
+function S:sorteia_pericia(h, fora)
+	local r, g, ordem = math.min(0.95, 0.25 + 0.07 * h), {}, {}
+	for _, x in ipairs(self:pericias()) do
+		local t
+		for _, y in ipairs(self.E.B.sk) do if y.k == x.k then t = y end end
+		local q = self:combina(x)
+		if not (t and t.ace) and x.k ~= fora and q > 0 then
+			local ace = t and true or false
+			local c = x.c[ace and 2 or 1]
+			local chave = c .. (ace and "a" or "b")
+			if not g[chave] then g[chave] = { c = c } ordem[#ordem + 1] = g[chave] end
+			table.insert(g[chave], { k = x.k, ace = ace, q = q })
+		end
+	end
+	if #ordem == 0 then return end
+	table.sort(ordem, function(a, b) return a.c == b.c and tostring(a[1].ace) < tostring(b[1].ace) or a.c < b.c end)
+	local l = ordem[por_peso(ordem, function(x) return r ^ (x.c - 1) end)]
+	local x = l[por_peso(l, function(y) return y.q end)]
+	return { k = x.k, ace = x.ace }
+end
+
+-- ---------- o andar da sequencia ----------
+function S:atual(s) local E = self.E if not E then return end local o = E.O[s] return o and o[E.pos[s] or 1] or E.B[s] end
+function S:nova_arma(slot, n, fora)
+	local l = {}
+	for _, id in ipairs(self:lista_armas(slot)) do if id ~= fora and (n > 0 or self:comum(id)) then l[#l + 1] = id end end
+	local id = l[rnd(#l)]
+	return { id = id, mods = n > 0 and self:acessorios(id, n, math.random() < 0.35) or {} }
+end
+function S:novo()
+	self.E = { h = 0, pote = 0, custo = 1, fase = "comeco", B = { cartas = 1, sk = {} }, O = {}, pos = {}, POL = {}, prox = {}, quedas = 0 }
+	local E = self.E
+	for _, s in ipairs(self.SLOT) do
+		E.pos[s], E.O[s] = 1, {}
+		if s == "prim" or s == "sec" then local fora = {} for i = 1, 3 do local a repeat a = self:nova_arma(s, 0) until not tem(fora, a.id) or #self:lista_armas(s) < 4 fora[i] = a.id E.O[s][i] = a end
+		else E.O[s] = sorteia(self:lista(s), 3, s == "colete" and { "level_7" } or nil) end
+	end
+	self:mapa()
+	self:guarda_arquivo()
+end
+-- reforco da nossa IA so entra no sorteio se ela for agir: em sala publica ela fica desligada (a menos que o dono permita), e cada parte tem a sua chave
+S.PARTE = { dupla = "sabota", ficha = "armas", descanso = "lideres" }
+function S:funciona(x)
+	if not x.icone then return true end
+	local c = IATatica and IATatica.cfg
+	if not c then return true end
+	local g = Global.game_settings or {}
+	if not c.ligado or not g.single_player and g.permission == "public" and not c.publico then return false end
+	return not self.PARTE[x.k] or c[self.PARTE[x.k]] ~= false
+end
+function S:oferta()
+	local E = self.E
+	local h, B = E.h, E.B
+	E.O, E.pos, E.sk, E.skPos, E.pol, E.polPos = {}, {}, nil, nil, nil, nil
+	local n = math.min(6, math.floor(h / 3))
+	if h % 3 == 0 then for _, s in ipairs({ "prim", "sec" }) do E.O[s] = { B[s], self:nova_arma(s, n, B[s].id) } end end
+	if h % 5 == 0 then for _, s in ipairs({ "colete", "granada", "equip" }) do E.O[s] = sorteia(self:lista(s), 2, { B[s] }) table.insert(E.O[s], 1, B[s]) end end
+	if h % 10 == 0 then E.O.deck = sorteia(self:lista("deck"), 2, { B.deck }) table.insert(E.O.deck, 1, B.deck) end
+	for s in pairs(E.O) do E.pos[s] = 1 end
+	if h % 2 == 0 then
+		local a = self:sorteia_pericia(h)
+		local b = a and self:sorteia_pericia(h, a.k)
+		E.sk = a and { a, b } or nil
+	elseif h > 1 and h % 3 ~= 0 and self:dono() then
+		local l, R = {}, math.min(0.95, (h - 4) * 0.06)
+		for _, x in ipairs(self.REF) do if not tem(E.POL, x.k) and h + 1 >= (x.desde or 0) and self:funciona(x) then l[#l + 1] = x end end
+		local r = {}
+		while #r < 2 and #l > 0 do r[#r + 1] = table.remove(l, por_peso(l, function(x) return R ^ (x.p - 1) end)).k end
+		E.pol = #r > 0 and r or nil
+	end
+end
+-- tres heists; no maximo um so de silencio, e so se a build tem arma silenciada
+function S:mapa()
+	local E, barulho, calado = self.E, {}, {}
+	for _, l in ipairs(tweak_data.crime_spree.missions) do for _, m in ipairs(l) do
+		if m.level and dlc(m.level.dlc) and m.id ~= E.ultimo then table.insert(self.SO_SILENCIO[m.id] and calado or barulho, m.id) end
+	end end
+	E.prox, E.qual = sorteia(barulho, 3, E.prox), nil
+	if #calado > 0 and (self:calada(self:atual("prim")) or self:calada(self:atual("sec"))) and math.random() < 0.6 then E.prox[rnd(#E.prox)] = calado[rnd(#calado)] end
+end
+function S:falta() local E = self.E return E.sk and not E.skPos and "pericia" or E.pol and not E.polPos and "policia" or self:dono() and not E.qual and "heist" or nil end
+-- fecha as escolhas: o que esta nas setas vira a build
+function S:fecha()
+	local E = self.E
+	local B = E.B
+	for _, s in ipairs(self.SLOT) do if E.O[s] then
+		local v = self:atual(s)
+		if s == "deck" and E.fase ~= "comeco" and v ~= B.deck then B.cartas = 5 end
+		B[s] = v
+	end end
+	if E.sk and E.skPos then
+		local k, a = E.sk[E.skPos], nil
+		for _, y in ipairs(B.sk) do if y.k == k.k then a = y end end
+		if a then a.ace = true else B.sk[#B.sk + 1] = { k = k.k, ace = false } end
+	end
+	if E.pol and E.polPos then E.POL[#E.POL + 1] = E.pol[E.polPos] end
+	E.O, E.pos, E.sk, E.skPos, E.pol, E.polPos = {}, {}, nil, nil, nil, nil
+	if E.fase == "comeco" then E.fase = "depois" end
+	self:guarda_arquivo()
+	self:espelha()
+	self:anuncia()
+end
+-- o heist comecou. O convidado pode nao ter terminado de escolher: fica com o que esta nas setas, e a pericia e sorteada entre as duas
+function S:comecou()
+	local E = self.E
+	if not E or E.fim then return end
+	if E.sk and not E.skPos then E.skPos = rnd(#E.sk) end
+	if E.pol and not E.polPos then E.pol = nil end
+	if next(E.O) or E.sk or E.pol or E.fase == "comeco" then self:fecha() end
+	E.jogando = true
+	self:guarda_arquivo()
+end
+function S:vence(id)
+	local E = self.E
+	if not E or E.fim then return end
+	E.jogando = nil
+	E.h, E.ultimo, E.custo, E.fase = E.h + 1, id, 1, "depois"
+	E.pote = E.pote + E.h
+	if E.h % 2 == 0 then E.B.cartas = math.min(9, E.B.cartas + 2) end
+	self:oferta()
+	self:mapa()
+	self:guarda_arquivo()
+	self:espelha()
+end
+function S:acaba(como)
+	local E = self.E
+	if not E or E.fim then return end
+	E.jogando = nil
+	E.fim = { como = como, m = como == "parou" and E.pote or math.floor(E.pote / 2) }
+	E.O, E.pos, E.sk, E.pol = {}, {}, nil, nil
+	self:guarda_arquivo()
+	self:espelha()
+end
+function S:pode_parar() local E = self.E return E and not E.fim and E.fase == "depois" and E.h > 0 and E.h % 10 == 0 end
+function S:pode_sortear() local E = self.E return E and not E.fim and E.fase ~= "comeco" and (next(E.O) or E.sk or E.pol) and true or false end
+function S:sorteia_de_novo()
+	local E = self.E
+	if not self:pode_sortear() or E.pote < E.custo then return false end
+	E.pote, E.custo = E.pote - E.custo, E.custo * 2
+	self:oferta()
+	self:guarda_arquivo()
+	return true
+end
+function S:saca()
+	local E = self.E
+	if not E or not E.fim then return end
+	local m = E.fim.m
+	self.E = nil
+	self:guarda_arquivo() -- antes de pagar: se algo falhar, nao paga duas vezes
+	if m > 0 then
+		managers.money:add_to_spending(m * self.PAGA)
+		managers.experience:give_experience(m * self.XP, true)
+	end
+	self:espelha()
+	return m
+end
+-- fechou o jogo no meio do heist: a primeira vez por sequencia nao conta (pode ter sido uma queda); da segunda em diante, e derrota
+function S:voltou_do_nada()
+	local E = self.E
+	if not E or E.fim then return end
+	E.quedas = (E.quedas or 0) + 1
+	if E.quedas > 1 then self:acaba("perdeu") return "perdeu" end
+	self:guarda_arquivo()
+	return "perdoou"
+end
+S.DIF = function(h) return h < 4 and "overkill" or h < 7 and "overkill_145" or h < 10 and "easy_wish" or "overkill_290" end -- heist que vai ser jogado: 1-3 Muito Dificil, 4-6 Overkill, 7-9 Mayhem, 10+ Death Wish
+-- o jogo le a sequencia por estes campos
+function S:espelha() if managers and managers.crime_spree then self:espelha_em(managers.crime_spree) end end
+function S:espelha_em(m)
+	if not self:ligada() then return end
+	self.montada = nil
+	local g, E = m._global, self.E
+	g.in_progress, g.spree_level, g.reward_level, g.winning_streak, g.failure_data, g.refund_allowed, g.randomization_cost, g.unshown_rewards = E ~= nil, E and E.h or 0, 0, 0, nil, false, false, {}
+	g.available_missions, g.modifiers = {}, {}
+	if E then
+		for i, id in ipairs(E.prox) do g.available_missions[i] = m:get_mission(id) end
+		for i, k in ipairs(E.POL) do local x = self:ref(k) if x then g.modifiers[#g.modifiers + 1] = { id = x.id, level = i } end end
+	end
+end
+
+-- ---------- pericias e cartas valendo, sem tocar no save ----------
+local CAMPO = { "upgrades", "team_upgrades", "synced_upgrades", "cooldown_upgrades" }
+local SERVE = { feature = true, equipment_upgrade = true, temporary = true, cooldown = true, team = true }
+function S:troca_tabelas(para) local G = Global.player_manager for _, k in ipairs(CAMPO) do G[k] = para[k] end end
+function S:veste_poderes()
+	local G = Global.player_manager
+	if not self.E or not self:vale() or G.ret_orig then return end
+	self:comecou() -- quem entrou no meio do heist ainda nao tinha fechado a build
+	G.ret_orig = {}
+	for _, k in ipairs(CAMPO) do G.ret_orig[k] = G[k] end
+	self:troca_tabelas({ upgrades = {}, team_upgrades = {}, synced_upgrades = {}, cooldown_upgrades = { cooldown = {} } })
+	local ok, e = pcall(function()
+		local function da(id) local d = tweak_data.upgrades.definitions[id] if d and SERVE[d.category] then managers.upgrades:_aquire_upgrade(d, id, true) end end
+		S.dando = true
+		-- o que nao vem de pericia nem de baralho (padrao do jogo, nivel, infamia, equipe) continua valendo
+		for id, quem in pairs(Global.upgrades_manager.aquired) do for _, nome in pairs(quem) do nome = tostring(nome) if not nome:find("^SkillTree") and not nome:find("^Specialization") then da(id) end end end
+		for _, y in ipairs(self.E.B.sk) do local d = tweak_data.skilltree.skills[y.k] for q = 1, y.ace and 2 or 1 do for _, u in ipairs(d and d[q] and d[q].upgrades or {}) do da(u) end end end
+		local deck = tweak_data.skilltree.specializations[self.E.B.deck]
+		for i = 1, math.min(9, self.E.B.cartas) do for _, u in ipairs(deck and deck[i] and deck[i].upgrades or {}) do da(u) end end
+	end)
+	S.dando = nil
+	if not ok then log("[Retold] sequencia, pericias: " .. tostring(e)) self:tira_poderes() return false end
+	managers.player:check_skills()
+	return true
+end
+function S:tira_poderes()
+	local G = Global.player_manager
+	if not G or not G.ret_orig then return end
+	local o = G.ret_orig
+	G.ret_orig = nil
+	self:troca_tabelas(o)
+end

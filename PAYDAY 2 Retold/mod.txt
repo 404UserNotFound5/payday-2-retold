@@ -1,0 +1,531 @@
+{
+	"name": "PAYDAY 2 Retold",
+	"description": "Police that think, squads with a leader, a clean HUD, a roguelite Crime Spree, less work per frame and modern controller aim, in a single mod.",
+	"author": "Retold project",
+	"version": "1.5",
+	"blt_version": 2,
+	"priority": 2,
+	"dependencies": {
+		"vanhudplus": {
+			"name": "VanillaHUD Plus",
+			"meta": "https://gitlab.com/steam-test1/alternative-updates/-/raw/main/updates_metas/meta_vanhudplus.json"
+		}
+	},
+	"pre_hooks": [
+		{
+			"hook_id": "lib/managers/menumanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/setups/gamesetup",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/enemymanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/group_ai_states/groupaistatebesiege",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/actions/upper_body/copactionshoot",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/logics/coplogictravel",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/logics/coplogicidle",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/logics/coplogicattack",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/shield/logics/shieldlogicattack",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/copdamage",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/tank/logics/tankcoplogicattack",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/beings/player/playerdamage",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/weapons/raycastweaponbase",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/copbase",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/copinventory",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/huskcopinventory",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/copbrain",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/hud/hudassaultcorner",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/props/timergui",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/navigationmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/states/missionendstate",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/group_ai_states/groupaistatebase",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/objectivesmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/lootmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/beings/player/states/playertased",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/weapons/npcraycastweaponbase",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/weapons/newnpcraycastweaponbase",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/beings/player/playermovement",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/player_team/teamaimovement",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/spooc/actions/lower_body/actionspooc",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/actions/upper_body/copactiontase",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/medic/medicdamage",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/beings/player/states/playerstandard",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/statisticsmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/playermanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/pickups/ammoclip",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/achievmentmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/copmovement",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/localizationmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/cameras/fpcameraplayerbase",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/hudmanagerpd2",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/hud/hudteammate",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/hud/hudtemp",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/hud/hudsuspicion",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/menucomponentmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/tweak_data/tweakdata",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/skilltreemanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/customsafehousemanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/setups/menusetup",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/menuscenemanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/tweak_data/crimespreetweakdata",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/modifiers/basemodifier",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/crimespreemanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/upgradesmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/states/ingamewaitingforplayers",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/blackmarketmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/jobmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/menumanagercrimespreecallbacks",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/missionbriefinggui",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/entry",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/setups/setup",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/platformmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/systemmenumanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "core/lib/managers/coreenvironmentcontrollermanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "core/lib/managers/subtitle/coresubtitlepresenter",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "core/lib/managers/menu/items/coremenuitemslider",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "core/lib/managers/menu/reference_input/coremenuinput",
+			"script_path": "ordem.lua"
+		}
+	],
+	"hooks": [
+		{
+			"hook_id": "lib/managers/menumanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/setups/gamesetup",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/enemymanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/group_ai_states/groupaistatebesiege",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/actions/upper_body/copactionshoot",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/logics/coplogictravel",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/logics/coplogicidle",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/logics/coplogicattack",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/shield/logics/shieldlogicattack",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/copdamage",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/tank/logics/tankcoplogicattack",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/beings/player/playerdamage",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/weapons/raycastweaponbase",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/copbase",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/copinventory",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/huskcopinventory",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/copbrain",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/hud/hudassaultcorner",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/props/timergui",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/navigationmanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/states/missionendstate",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/group_ai_states/groupaistatebase",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/objectivesmanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/lootmanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/beings/player/states/playertased",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/weapons/npcraycastweaponbase",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/weapons/newnpcraycastweaponbase",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/beings/player/playermovement",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/player_team/teamaimovement",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/spooc/actions/lower_body/actionspooc",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/actions/upper_body/copactiontase",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/medic/medicdamage",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/beings/player/states/playerstandard",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/statisticsmanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/playermanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/pickups/ammoclip",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/achievmentmanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/enemies/cop/copmovement",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/localizationmanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/cameras/fpcameraplayerbase",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/hudmanagerpd2",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/hud/hudteammate",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/hud/hudtemp",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/hud/hudsuspicion",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/menucomponentmanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/tweak_data/tweakdata",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/skilltreemanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/customsafehousemanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/setups/menusetup",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/menuscenemanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/tweak_data/crimespreetweakdata",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/modifiers/basemodifier",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/crimespreemanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/upgradesmanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/states/ingamewaitingforplayers",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/blackmarketmanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/jobmanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/menumanagercrimespreecallbacks",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/missionbriefinggui",
+			"script_path": "retold.lua"
+		}
+	],
+	"contact": "https://github.com/404UserNotFound5/payday-2-retold",
+	"updates": [
+		{
+			"identifier": "payday2retold",
+			"host": {
+				"meta": "https://raw.githubusercontent.com/404UserNotFound5/payday-2-retold/main/meta.json"
+			}
+		}
+	]
+}

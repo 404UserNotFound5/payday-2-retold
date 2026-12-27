@@ -1,0 +1,6 @@
+<dynamic_object>
+	<diesel orientation_object="rp_turno_capuz" materials="units/iat/esquadroes/turno_capuz" />
+	<graphics>
+		<object enabled="true" name="g_turno_capuz" />
+	</graphics>
+</dynamic_object>
