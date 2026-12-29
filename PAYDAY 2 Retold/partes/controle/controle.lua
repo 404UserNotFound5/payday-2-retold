@@ -24,19 +24,44 @@ if S == "lib/managers/localizationmanager" then
 		return r
 	end
 
+elseif S == "lib/managers/menu/menuinput" then
+	-- MENUS: o jogo le os dois eixos do analogico em separado, e um empurrao meio torto mandava "lado" e "baixo" no mesmo quadro.
+	-- Aqui vale uma direcao por vez: a mais forte. Para trocar sem soltar o analogico, a outra precisa passar bem dela.
+	local EIXO = MenuInput.menu_axis_move
+	function MenuInput:menu_axis_move(...)
+		local m = EIXO(self, ...)
+		if not M:ativo() or not m then return m end
+		local x, y = math.abs(m.x), math.abs(m.y)
+		if math.max(x, y) < 0.4 then self._cp_eixo = nil return m end
+		local e = self._cp_eixo
+		if not e then if math.max(x, y) > (self._move_axis_limit or 0.5) then e = x > y and "x" or "y" end
+		elseif e == "x" and y > x * 1.4 then e = "y"
+		elseif e == "y" and x > y * 1.4 then e = "x" end
+		self._cp_eixo = e
+		return { x = e == "x" and m.x or 0, y = e == "y" and m.y or 0 }
+	end
+
 elseif S == "lib/units/cameras/fpcameraplayerbase" then
 	local ORIG = FPCameraPlayerBase._gamepad_look_function_ctl
 	local ESTADO = { standard = true, carry = true, bipod = true, player_turret = true }
 	local v = Vector3()
 	local mult = Vector3()
 	local function volta180(a) a = (a + 180) % 360 - 180 return a end
+	local function passo(a, b, d) if a < b then return math.min(b, a + d) end return math.max(b, a - d) end
+	local function suave(p) p = math.max(0, math.min(1, p)) return p * p * (3 - 2 * p) end
+	-- Quanto o zoom encolhe a mira: a mesma forca no dedo anda a mesma distancia NA TELA (o "visuomotor gain" que o Rainbow Six adotou)
+	local function meia(f) return math.tan(math.rad(f / 2)) end
+	if math.tan(45) > 0.99 and math.tan(45) < 1.01 then meia = function(f) return math.tan(f / 2) end end -- no jogo a trigonometria e em graus
+	function M:na_tela(cam)
+		return meia(cam._fov and cam._fov.fov or 55) / meia(self.fov_livre or 75)
+	end
 
 	-- Zona morta redonda com escala: mexer pouco ja responde, e a borda do analogico vale 100%
 	function M:entrada(x, y)
 		local n = math.sqrt(x * x + y * y)
 		local z = self.cfg.zona / 100
 		if n <= z then return 0, 0, 0 end
-		local m = math.min(1, (n - z) / (0.97 - z)) ^ self.CURVAS[self.cfg.curva]
+		local m = self.CURVAS[self.cfg.curva](math.min(1, (n - z) / (0.95 - z))) -- 0.95: analogico gasto nao chega a 1
 		return x / n * m, y / n * m, math.min(1, n)
 	end
 	-- Alvo da ajuda: o mesmo que o jogo escolheria (inclui a checagem de parede), procurado 20 vezes por segundo
@@ -50,9 +75,9 @@ elseif S == "lib/units/cameras/fpcameraplayerbase" then
 		if u ~= self.alvo then self.alvo, self.ang = u, nil end
 	end
 	-- Freio perto do alvo e giro que acompanha o movimento dele. So com o jogador mexendo em algum analogico; nunca procura a cabeca.
-	function M:ajuda(cam, dt, mexe)
+	function M:ajuda(cam, dt, mexe, x, y, forca)
 		local u = self.alvo
-		if not u or not alive(u) or not u:movement() or not u:movement().m_com or u:character_damage():dead() then self.alvo, self.ang = nil, nil return 1, 0, 0 end
+		if not u or not alive(u) or not u:movement() or not u:movement().m_com or u:character_damage():dead() then self.alvo, self.ang = nil, nil self.preso = passo(self.preso or 0, 0, dt / 0.12) return 1 - 0.35 * self.preso, 0, 0 end
 		mvector3.set(v, u:movement():m_com())
 		mvector3.subtract(v, cam._parent_unit:camera():position())
 		local d = mvector3.normalize(v)
@@ -68,7 +93,11 @@ elseif S == "lib/units/cameras/fpcameraplayerbase" then
 		end
 		self.ang = self.ang or {}
 		self.ang[1], self.ang[2] = p.spin, p.pitch
-		return 1 - 0.5 * f, gx, gy
+		-- O freio entra e sai aos poucos, some quando voce empurra forte e cede quando voce puxa para longe do alvo: ele ajuda a parar, nunca segura
+		local q = f * (1 - suave(((forca or 0) - 0.5) / 0.4))
+		if (x or 0) * -ex + (y or 0) * ey < 0 then q = q * 0.35 end
+		self.preso = passo(self.preso or 0, q, dt / 0.12)
+		return 1 - 0.35 * self.preso, gx, gy
 	end
 
 	function M:olha(cam, stick_mult, dt, cru)
@@ -76,33 +105,35 @@ elseif S == "lib/units/cameras/fpcameraplayerbase" then
 		local st = managers.player:current_state()
 		local est = cam._parent_unit:movement():current_state()
 		local x, y, forca = self:entrada(cru.x, cru.y)
+		local n = math.sqrt(cru.x * cru.x + cru.y * cru.y)
 		mvector3.set(mult, stick_mult)
 		local faixa = (tweak_data.player.camera.MAX_SENSITIVITY - tweak_data.player.camera.MIN_SENSITIVITY) * 0.5
 		if mult.x - 1 > 0.001 then mvector3.set_x(mult, 1 + 1.6 * (mult.x - 1) / faixa) end
 		if mult.y - 1 > 0.001 then mvector3.set_y(mult, 1 + 1.6 * (mult.y - 1) / faixa) end
+		-- mirar troca de velocidade aos poucos (0,15 s), junto com a arma subindo, e nao num quadro so
 		local mira = est and est.in_steelsight and est:in_steelsight()
-		local vx, vy
-		if mira then
-			vx = tw.look_speed_steel_sight * self.cfg.mirando / 100
-			-- com luneta, a mesma forca no dedo anda a mesma distancia NA TELA
-			if self.cfg.zoom then vx = vx * math.max(0.2, math.min(1.15, (cam._fov and cam._fov.fov or 55) / 55)) end
-			vy, self.carga = vx, 0
-		else
-			vx = tw.look_speed_standard * self.cfg.geral / 100
-			vy = vx
-			-- giro rapido com o analogico na borda. No jogo ele some quando voce vira na diagonal; aqui depende so do quanto e para o lado
-			if self.cfg.giro then
-				local lado = math.max(0, (math.abs(cru.x) - 0.6) / 0.4)
-				self.carga = forca > 0.93 and lado > 0 and math.min(1, (self.carga or 0) + dt / 0.22) or math.max(0, (self.carga or 0) - dt / 0.08)
-				vx = vx + (tw.look_speed_fast - tw.look_speed_standard) * self.cfg.geral / 100 * self.carga * self.carga * math.min(1, lado)
-			end
-		end
+		self.mirada = passo(self.mirada or 0, mira and 1 or 0, dt / 0.15)
+		if self.mirada == 0 and cam._fov then self.fov_livre = cam._fov.fov end -- o campo de visao de verdade, ja com a opcao do jogador
+		-- 1,25: com a zona morta e a curva, os 110 graus/s do jogo ficavam mais lentos que a mira original no meio do curso (medido no motor, 29/12/2026)
+		local cheia = tw.look_speed_standard * 1.25
+		local livre, visada = cheia * self.cfg.geral / 100, cheia * self.cfg.mirando / 100
+		if self.cfg.zoom then visada = visada * math.max(0.15, math.min(1, self:na_tela(cam))) else visada = visada * 0.68 end
+		local base = livre + (visada - livre) * self.mirada
+		-- giro da borda: comeca em 75% do analogico e cresce junto com ele, sem degrau. Sobe em 0,2 s e solta em 0,1 s
+		local vx, vy = base, base
+		if self.cfg.giro then
+			local alvo = suave((forca - 0.75) / 0.22)
+			self.carga = passo(self.carga or 0, alvo, dt / (alvo > (self.carga or 0) and 0.2 or 0.1))
+			local lado = n > 0 and math.abs(cru.x) / n or 0
+			local extra = self.carga * ((tw.look_speed_fast - cheia) * self.cfg.geral / 100 * (1 - self.mirada) + visada * 0.3 * self.mirada)
+			vx, vy = vx + extra * lado * lado, vy + extra * 0.3 * (1 - lado * lado) -- para cima e para baixo quase nao acelera
+		else self.carga = 0 end
 		local freio, gx, gy = 1, 0, 0
 		if self.cfg.ajuda > 0 and ESTADO[st] and managers.user:get_setting("sticky_aim") then
 			local anda = est and est._stick_move
 			self:procura(cam, TimerManager:game():time())
-			freio, gx, gy = self:ajuda(cam, dt, forca > 0 or anda and math.abs(anda.x) > 0.15)
-		else self.alvo, self.ang = nil, nil end
+			freio, gx, gy = self:ajuda(cam, dt, forca > 0 or anda and math.abs(anda.x) > 0.15, x, y, forca)
+		else self.alvo, self.ang, self.preso = nil, nil, 0 end
 		return x * dt * vx * mult.x * freio - gx, y * dt * vy * mult.y * freio + gy
 	end
 

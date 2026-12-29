@@ -1,7 +1,7 @@
 -- PAYDAY 2 Retold: um mod so. O SuperBLT chama este arquivo para cada script do jogo, e ele roda as partes, sempre na mesma ordem.
 -- Cada parte continua com a pasta dela: por isso o ModPath muda antes de cada uma e volta no fim.
 if not Retold then
-	Retold = { raiz = ModPath, versao = "1.5", falta = {}, duplo = {} }
+	Retold = { raiz = ModPath, versao = "1.7", falta = {}, duplo = {} }
 	local R = Retold
 	-- a mesma ordem em que os mods separados carregavam. Entre a primeira e a segunda metade roda o VanillaHUD Plus, que e um mod a parte (ver ordem.lua)
 	R.cedo, R.tarde = { "policia", "medidor", "motor" }, { "controle", "regras" }
@@ -23,7 +23,7 @@ if not Retold then
 		else R[p] = true end
 	end
 	-- O que e do Retold na tela, e nao do VanillaHUD Plus: municao separada, desenho da arma (1 foto, 2 silhueta) e barra de vida so para chefes
-	R.tela, R.armas = { reserva = true, arma = 1, chefes = true, sequencia_nova = true, tutorial = true }, setmetatable({}, { __mode = "k" })
+	R.tela, R.armas = { reserva = true, arma = 1, chefes = true, sequencia_nova = true, tutorial = true, contrato = true }, setmetatable({}, { __mode = "k" })
 	do local a = io.open(SavePath .. "retold_hud.json", "r") if a then local ok, d = pcall(json.decode, a:read("*all")) a:close() if ok and type(d) == "table" then for k, v in pairs(d) do if type(R.tela[k]) == type(v) then R.tela[k] = v end end end end end
 	if R.tela.arma ~= 2 then R.tela.arma = 1 end
 	if Global.retold_seq_liga == nil then Global.retold_seq_liga = R.tela.sequencia_nova end

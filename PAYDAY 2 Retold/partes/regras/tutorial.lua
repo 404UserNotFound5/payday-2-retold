@@ -68,12 +68,15 @@ if R == "lib/managers/menumanager" then
 	Hooks:Add("LocalizationManagerPostInit", "Retold_tutorial_textos", function(loc)
 		Retold:pt(loc)
 		loc:add_localized_strings({ ret_tutorial = L("Tutorial: o que mudou", "Tutorial: what's new"), ret_tutorial_d = L("Páginas curtas: a polícia, os cinco esquadrões, as armas deles, a Crime Spree nova. Dá para treinar contra cada esquadrão.", "Short pages: the police, the five squads, their weapons, the new Crime Spree. You can practice against each squad."),
+			ret_contrato = L("Contrato nos heists comuns", "Contracts in regular heists"), ret_contrato_d = L("Um desafio por heist, fora da Crime Spree. Cumprir paga 20% a mais.", "One challenge per heist, outside Crime Spree. Meeting it pays 20% more."),
 			ret_sequencia = L("Crime Spree roguelite", "Roguelite Crime Spree"), ret_sequencia_d = L("Desligado: a Crime Spree normal do jogo. Vale depois de reiniciar o jogo.", "Off: the game's normal Crime Spree. Takes effect after restarting the game.") })
 	end)
 	Hooks:Add("MenuManagerSetupCustomMenus", "Retold_tutorial_cria", function() MenuHelper:NewMenu(NO) end)
 	Hooks:Add("MenuManagerPopulateCustomMenus", "Retold_tutorial_itens", function()
 		MenuCallbackHandler.ret_sequencia = function(_, i) Retold.tela.sequencia_nova = i:value() == "on" Retold:tela_salva() end
 		MenuHelper:AddToggle({ id = "ret_item_sequencia", title = "ret_sequencia", desc = "ret_sequencia_d", callback = "ret_sequencia", value = Retold.tela.sequencia_nova, menu_id = "retold_menu", priority = 90 })
+		MenuCallbackHandler.ret_contrato = function(_, i) Retold.tela.contrato = i:value() == "on" Retold:tela_salva() end
+		MenuHelper:AddToggle({ id = "ret_item_contrato", title = "ret_contrato", desc = "ret_contrato_d", callback = "ret_contrato", value = Retold.tela.contrato, menu_id = "retold_menu", priority = 89 })
 	end)
 	Hooks:Add("MenuManagerBuildCustomMenus", "Retold_tutorial_monta", function(_, nodes)
 		nodes[NO] = MenuHelper:BuildMenu(NO)
@@ -85,6 +88,7 @@ end
 if R ~= "lib/managers/menu/menucomponentmanager" or not MenuComponentManager then return end
 
 -- ---------- paginas ----------
+-- (o A sem nenhum botao em foco vai para o ultimo, "Proxima")
 local ART = ModPath .. "arte/tutorial/"
 local COR = { turno = Color(1, 0.788, 0.847, 1), fornalha = Color(1, 0.302, 0.639, 1), muralha = Color(1, 1, 0.365, 0.424), matilha = Color(1, 0.718, 0.608, 1), mira = Color(1, 0.373, 0.941, 0.816) }
 local AMAR, ESC = Color(1, 1, 0.843, 0.416), Color(0.72, 0.02, 0.03, 0.055)
@@ -122,7 +126,7 @@ local function PAG() return {
 	{ t = L("BEM-VINDO AO RETOLD", "WELCOME TO RETOLD"), figuras = { "turno", "fornalha", "muralha", "matilha", "mira" }, l = {
 		L("O jogo é o mesmo: mesmos heists, mesmas armas, mesmo save. O que mudou é quem está do outro lado.", "Same game: same heists, same weapons, same save. What changed is who's on the other side."),
 		L("A polícia pensa, cinco esquadrões caçam você, a tela ficou limpa e a Crime Spree virou roguelite.", "The police think, five squads hunt you, the screen is clean, and Crime Spree is now a roguelite."),
-		L("Passe as páginas com as setas ou o mouse. Esc sai quando quiser.", "Turn pages with the arrows or the mouse. Esc leaves whenever you want.") } },
+		L("Passe as páginas no botão Próxima. No controle, LB e RB também viram. Esc ou B sai quando quiser.", "Turn pages with the Next button. On a controller, LB and RB work too. Esc or B leaves whenever you want.") } },
 	{ t = L("ELES APRENDEM COM VOCÊ", "THEY LEARN FROM YOU"), armas = { "new_m4", "huntsman", "m134", "new_mp5" }, l = {
 		L("Ninguém nasce sabendo. O policial que vê a sua arma ou o seu baralho leva alguns segundos para avisar no rádio.", "Nobody knows you at first. An officer who sees your weapon or perk deck takes a few seconds to radio it in."),
 		L("Mate a testemunha antes do aviso e a informação morre com ela.", "Kill the witness before the call and the information dies too."),
@@ -157,8 +161,9 @@ local function PAG() return {
 		L("A faixa embaixo do objetivo diz qual esquadrão está em campo e quantos restam.", "The strip under the objective tells which squad is in the field and how many are left.") } },
 	{ t = L("CRIME SPREE ROGUELITE", "ROGUELITE CRIME SPREE"), armas = { "r870", "amcar", "glock_17", "m95" }, l = {
 		L("Começa sem perícia e com arma pelada. A cada heist vencido, você escolhe o que levar: perícia, arma, colete, baralho.", "You start with no skills and a bare weapon. After every heist you pick what to take: a skill, a weapon, armor, a deck."),
-		L("A polícia também melhora, e o dono da sala escolhe como. Cada jogador monta a própria build.", "The police get better too, and the host picks how. Every player builds their own loadout."),
-		L("Cada heist aumenta o pote. A cada 10, dá para parar e levar tudo. Perdeu, leva metade. Seu inventário de sempre não muda.", "Each heist grows the pot. Every 10, you can stop and take it all. Lose and you keep half. Your usual inventory never changes.") } },
+		L("Cada heist mostra o prêmio que dá. A cada 5, um esquadrão que você escolhe vem junto: derrube o líder e leve uma relíquia.", "Each heist shows the prize it gives. Every 5, a squad you pick joins in: take down its leader for a relic."),
+		L("A loja gasta o pote para deixar você mais forte, e pote guardado rende juros. Perícia, arma e baralho que se completam ganham um bônus.", "The shop spends the pot to make you stronger, and a saved pot earns interest. A skill and gear that fit together earn a bonus."),
+		L("A cada 10 heists, dá para parar e levar tudo, com cartas de loot e um visual raro em jogo. Desistiu, leva 60% do pote. Perdeu, 40%. Seu inventário de sempre não muda.", "Every 10 heists you can stop and take it all, with loot cards and a rare cosmetic at stake. Give up and you keep 60% of the pot. Lose, 40%. Your usual inventory never changes.") } },
 	{ t = L("A TELA É SUA", "THE SCREEN IS YOURS"), l = {
 		L("O HUD começa limpo. Bônus, contadores, precisão e marcas voltam um por um em PAYDAY 2 Retold > HUD.", "The HUD starts clean. Buffs, counters, accuracy and markers come back one by one in PAYDAY 2 Retold > HUD."),
 		L("Munição: em cima, o pente. Embaixo, só o que sobra com você.", "Ammo: the magazine on top. Below, only what's left on you."),
@@ -185,18 +190,40 @@ function T:close()
 	if alive(self._p) then self._ws:panel():remove(self._p) end
 	if alive(self._cheio) then self._fws:panel():remove(self._cheio) end
 end
-for _, k in ipairs({ "texto", "botao", "pinta", "foca", "aperta", "confirm_pressed", "mouse_moved", "mouse_pressed" }) do T[k] = function(self, ...) return Retold.seq.Tela[k](self, ...) end end
+for _, k in ipairs({ "texto", "botao", "pinta", "foca", "aperta", "pelo_id", "mouse_em", "mouse_moved", "mouse_pressed" }) do T[k] = function(self, ...) return Retold.seq.Tela[k](self, ...) end end
 function T:input_focus() return self._foco and true or nil end -- fora dos nossos botoes, o "Voltar" do proprio jogo funciona
 function T:muda(d) local n = math.max(1, math.min(#self.pg, self.n + d)) if n ~= self.n then self.n, Retold.tut_pag = n, n self:refaz() end return true end
-function T:move_left() return self:muda(-1) end
-function T:move_right() return self:muda(1) end
-T.next_page, T.previous_page = T.move_right, T.move_left
-function T:move_up() self:foca(#self._bt) return true end
-function T:move_down() self:foca(#self._bt) return true end
+function T:previous_page() return self:muda(-1) end
+function T:next_page() return self:muda(1) end
+-- os botoes ficam lado a lado: os lados andam entre eles, LB e RB viram a pagina, cima e baixo nao fazem nada
+function T:passa(d)
+	local a = self._foco and self._bt[self._foco]
+	if not a then self:foca(self:pelo_id("proxima")) return true end
+	local x, m, melhor = a.p:x()
+	for i, b in ipairs(self._bt) do local v = (b.p:x() - x) * d if not b.morto and v > 0 and (not m or v < m) then m, melhor = v, i end end
+	if melhor then self:foca(melhor) end
+	return true
+end
+function T:move_left() return self:passa(-1) end
+function T:move_right() return self:passa(1) end
+function T:move_up() return true end
+T.move_down = T.move_up
+-- com um botao em foco o jogo nao deixa voltar: a saida e por aqui, na fila do menu
+function T:sai()
+	if self._saiu then return true end
+	self._saiu = true
+	Retold.tut_pag = self.n == #self.pg and 1 or self.n
+	local m = managers.menu:active_menu()
+	if m then m.logic:navigate_back(true) end
+	return true
+end
+function T:back_pressed() if self._foco then return self:sai() end end
+function T:confirm_pressed() if not self._foco then return self:passa(-1) end return self:aperta(self._foco) end
 function T:refaz()
 	local raiz = self._ws:panel()
 	if alive(self._p) then raiz:remove(self._p) end
 	self._p = raiz:panel({ layer = raiz:layer() + 60 })
+	local antes = self._foco and self._bt and self._bt[self._foco]
 	self._bt, self._foco, self.an = {}, nil, nil
 	local W, H, g = raiz:w(), raiz:h(), self.pg[self.n]
 	local cor = g.e and COR[g.e] or Color.white
@@ -237,12 +264,11 @@ function T:refaz()
 	end
 	local y = H - 58
 	local function b(txt, x, w, f, o) local p = self:botao(x, y, w, 46, f, o) self:texto(p, txt, 22, o and o.letra or Color.white, 6, 0, w - 12, 46, { align = "center" }) end
-	b(L("< Anterior", "< Back"), 0, 150, function() self:muda(-1) end, { morto = self.n == 1 })
-	if g.e and not (managers.network and managers.network:session()) then b(L("Treinar contra eles", "Practice against them"), 366, 250, function() self:treina(g.e) end, { letra = cor }) end
+	b(L("< Anterior", "< Back"), 0, 150, function() self:muda(-1) end, { morto = self.n == 1, id = "anterior" })
+	if g.e and not (managers.network and managers.network:session()) then b(L("Treinar contra eles", "Practice against them"), 366, 250, function() self:treina(g.e) end, { letra = cor, id = "treinar" }) end
 	local fim = self.n == #self.pg
-	b(fim and L("Fim", "Done") or L("Próxima >", "Next >"), 158, 200, function() if fim then Retold.tut_pag = 1 managers.menu:back(true) else self:muda(1) end end, { cor = Color(1, 0.30, 0.64, 1), forte = Color(1, 0.45, 0.75, 1), letra = Color.black })
-	self._foco = nil
-	for i, x in ipairs(self._bt) do if x.p:x() == 158 then self._foco = i end end -- Enter passa a pagina
+	b(fim and L("Fim", "Done") or L("Próxima >", "Next >"), 158, 200, function() if fim then self:sai() else self:muda(1) end end, { id = "proxima", cor = Color(1, 0.30, 0.64, 1), forte = Color(1, 0.45, 0.75, 1), letra = Color.black })
+	self._foco = self:pelo_id(antes and antes.id == "anterior" and "anterior" or "proxima") -- A (ou Enter) segue virando para o mesmo lado
 	self:pinta()
 end
 function T:monta_mapa(p, M, cor)

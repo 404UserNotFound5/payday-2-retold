@@ -42,6 +42,7 @@ function T:menu_da_sala()
 end
 function T:close()
 	self._sala = true
+	self:trava_voltar(false)
 	self:menu_da_sala()
 	if alive(self._p) then self._ws:panel():remove(self._p) end
 	if S.tela == self then S.tela = nil end
@@ -92,7 +93,7 @@ end
 function T:botao(x, y, w, h, faz, o)
 	o = o or {}
 	local p = self._p:panel({ x = x, y = y, w = w, h = h, layer = 2 })
-	local b = { p = p, faz = faz, morto = o.morto, cor = o.cor or ESCURO, forte = o.forte or Color(0.85, 0.10, 0.16, 0.26), som = o.som }
+	local b = { p = p, faz = faz, morto = o.morto, cor = o.cor or ESCURO, forte = o.forte or Color(0.85, 0.10, 0.16, 0.26), som = o.som, id = o.id }
 	b.f = p:rect({ color = b.cor, layer = 0 })
 	if o.risca then p:rect({ color = o.risca, w = 4, layer = 1 }) end
 	if o.morto then p:set_alpha(0.42) end
@@ -162,10 +163,210 @@ S.CURTA = { -- so as que nao cabem no botao
 
 local function dinheiro(n) return managers.experience:cash_string(n) end
 function S:heist(id) local m = managers.crime_spree:get_mission(id) return m, m and managers.localization:text((tweak_data.levels[m.level.level_id] or {}).name_id or "?") or id end
-function S:dif_nome(h) return managers.localization:text(tweak_data.difficulty_name_ids[self.DIF(h)]) end
+function S:dif_nome(h) return managers.localization:text(tweak_data.difficulty_name_ids[self:dif(h)]) end
 
 -- ---------- a tela ----------
+-- CONTROLE (1.6.1): a mesma regra em toda tela. Cima e baixo mudam de linha; os lados andam dentro da linha e nunca descem;
+-- a linha de equipamento e um item so, e os lados trocam a peca. Cada botao tem um nome (id): quando a tela e refeita, o foco volta para ele.
+function T:lugar_do_foco()
+	local b = self._foco and self._bt and self._bt[self._foco]
+	if b and alive(b.p) then local x, y = b.p:center() return { x, y, b.id } end
+end
+function T:pelo_id(id) for i, b in ipairs(self._bt) do if id and b.id == id and not b.morto then return i end end end
+function T:devolve_foco(l)
+	self._foco = l and self:pelo_id(l[3]) or nil
+	if self._foco or not l then return end
+	local m -- o botao sumiu ou apagou: a linha viva mais proxima e, nela, o mais perto para os lados
+	for i, b in ipairs(self._bt) do if not b.morto and b.id ~= "sala" then
+		local x, y = b.p:center()
+		local d = math.abs(y - l[2]) * 1000 + math.abs(x - l[1])
+		if not m or d < m then m, self._foco = d, i end
+	end end
+end
+-- as linhas da tela, de cima para baixo, so com o que esta aceso. A linha de equipamento entra uma vez, pela seta da direita
+function T:linhas()
+	local L = {}
+	for i, b in ipairs(self._bt) do if not b.morto and not (b.slot and b.lado < 0) then
+		local x, y = b.p:center()
+		local l
+		for _, k in ipairs(L) do if math.abs(k.y - y) < 8 then l = k end end
+		if not l then l = { y = y } L[#L + 1] = l end
+		l[#l + 1] = { i = i, x = x, slot = b.slot }
+	end end
+	table.sort(L, function(p, q) return p.y < q.y end)
+	for _, l in ipairs(L) do table.sort(l, function(p, q) return p.x < q.x end) end
+	return L
+end
+-- Onde o controle comeca: na primeira escolha que falta; sem nada faltando, no botao que segue em frente
+function T:primeiro()
+	local f = S.E and not S.E.fim and S:falta()
+	if self._loja or self._frente or self._outra then f = nil
+	elseif S.E and S.E.fim then return self:pelo_id("sacar") end
+	local i = f == "reliquia" and self:pelo_id("rel1") or not (self._loja or self._frente or self._outra) and (f == "pericia" and self:pelo_id("sk1") or f == "policia" and self:pelo_id("pol1") or f == "heist" and self:pelo_id("heist1") or self:pelo_id("segue") or self:pelo_id("comecar"))
+	if i then return i end
+	for k, b in ipairs(self._bt) do if not b.morto and b.id ~= "sala" then return k end end
+	return self:pelo_id("sala")
+end
+-- com o controle na mao, a tela ja abre com o foco a vista; com o mouse, so quando ele passa por cima
+function T:foco_inicial() if not self._foco and managers.menu and managers.menu.is_pc_controller and not managers.menu:is_pc_controller() then self._foco = self:primeiro() end end
+-- Com o painel da sala aberto, os itens sao do jogo: B (ou Esc) volta para a build, em vez de sair da sala
+function T:trava_voltar(v)
+	local p = self._node and self._node.parameters and self._node:parameters()
+	if not p then return end
+	if v then if not self._travou then self._travou, p.block_back = true, true end
+	elseif self._travou then self._travou, p.block_back = nil, nil end
+end
+-- abrir comeca no primeiro item; fechar devolve o foco ao botao de onde a pessoa saiu
+function T:troca_tela(k, v, id)
+	self[k], self._foco, self._col = v or nil, nil, nil
+	self:refaz()
+	if v then self._foco = self:primeiro() else self._foco = self:pelo_id(id) or self._foco end
+	self:pinta()
+end
+-- KIT, PACTO, CONTATO e REGRAS: a mesma lista da loja, uma tela por nome
+function T:abre_outra(k) local de = self._outra self:troca_tela("_outra", k, de) end
+function T:cabeca(x0, w, titulo, lado, sub)
+	self:texto(self._p, titulo, 34, CLARO, x0, 0, w * 0.55, 36)
+	if lado then self:texto(self._p, lado, 20, AMAR, x0 + w * 0.4, 4, w * 0.6, 30, { align = "right" }) end
+	if sub then self:texto(self._p, sub, 16, MUDO, x0, 38, w, 20) end
+end
+function T:item(id, x0, y, w, h, nome, desc, lado, o)
+	o.id = id
+	local p = self:botao(x0, y, w, h, o.faz or function() end, o)
+	self:texto(p, nome, 20, o.sel and Color.black or o.tinta or Color.white, 16, 5, w - 190, 24)
+	self:texto(p, desc, 16, o.sel and Color(1, 0.2, 0.2, 0.2) or Color(1, 0.81, 0.83, 0.86), 16, 28, w - (lado and lado ~= "" and 200 or 32), h - 32, { wrap = true, vertical = "top" })
+	if lado then self:texto(p, lado, 18, o.sel and Color(1, 0.45, 0.30, 0) or AMAR, w - 180, 0, 168, h, { align = "right" }) end
+	return y + h + 5
+end
+function T:volta(x0, w, H, f) local p = self:botao(x0, H - 46, w, 40, f or function() self:abre_outra(nil) end, { id = "volta", cor = AZUL, forte = Color(1, 0.45, 0.75, 1) }) self:texto(p, L("Voltar para a build", "Back to the build"), 20, Color.black, 0, 0, w, 40, { align = "center" }) end
+function T:t_kit(x0, w, H)
+	local E, y = S.E, 64
+	self:cabeca(x0, w, L("KIT DE SAÍDA", "STARTING KIT"), nil, L("Vale para a sequência inteira. Os trancados abrem vencendo heists seguidos.", "Lasts the whole run. Locked ones open by clearing heists in a row."))
+	for _, k in ipairs(S.KIT) do
+		local ab, sel = S:kit_aberto(k.k), (E.kit or "padrao") == k.k
+		y = self:item("kit_" .. k.k, x0, y, w, 74, S:t(k.t), S:t(k.d), sel and L("escolhido", "picked") or not ab and L("vença ", "clear ") .. k.abre .. L(" seguidos", " in a row") or "", { sel = sel, morto = not ab, cor = sel and CLARO or nil, forte = sel and CLARO or nil, faz = function() if S:poe_kit(k.k) then self._sinal = nil self:abre_outra(nil) end end })
+	end
+	self:volta(x0, w, H)
+end
+function T:t_pacto(x0, w, H)
+	local E, y = S.E, 64
+	self:cabeca(x0, w, L("PACTO", "PACT"), nil, S:pacto_aberto() and L("Mais difícil, mais dinheiro. Só dá para mexer antes do primeiro heist.", "Harder, but worth more. It can only be changed before the first heist.") or L("Abre quando você vencer 10 heists numa mesma sequência.", "Opens once you clear 10 heists in a single run."))
+	for _, k in ipairs(S.PACTO) do
+		local sel, dele = S:pac(k.k), k.k ~= "magro" and not S:dono()
+		y = self:item("pacto_" .. k.k, x0, y, w, 74, S:t(k.t), S:t(k.d), dele and L("o dono da sala escolhe", "the host picks") or S:t(k.p), { sel = sel, morto = not S:pacto_aberto() or dele, cor = sel and CLARO or nil, forte = sel and CLARO or nil, faz = function() if S:troca_pacto(k.k) then S:anuncia() self:refaz() end end })
+	end
+	self:volta(x0, w, H)
+end
+function T:t_contato(x0, w, H)
+	local quem, txt, custo = S:contato_txt()
+	self:cabeca(x0, w, (quem or ""):upper(), L("pote: ", "pot: ") .. S.E.pote .. L(" moedas", " coins"), L("A proposta vale até o próximo heist. Recusar não custa nada.", "The offer stands until the next heist. Turning it down costs nothing."))
+	local y = 84
+	if quem then
+		self:texto(self._p, txt, 22, Color.white, x0, y, w, 120, { wrap = true, vertical = "top" })
+		self:item("aceita", x0, y + 136, w, 58, L("Aceitar", "Accept"), custo > 0 and L("Custa ", "Costs ") .. custo .. L(" do pote.", " from the pot.") or L("Não dá para voltar atrás.", "This can't be undone."), "", { morto = S.E.pote < custo, risca = AMAR, faz = function() if S:aceita_contato() then self._sinal = nil self:abre_outra(nil) end end })
+	end
+	self:volta(x0, w, H)
+end
+-- reliquia do chefe: a unica tela que nao deixa seguir sem escolher
+function T:reliquia(x0, w, H)
+	self:cabeca(x0, w, L("O CHEFE CAIU", "THE BOSS IS DOWN"), nil, L("Escolha uma relíquia. Ela muda uma regra até o fim da sequência.", "Pick a relic. It changes one rule until the run ends."))
+	local y = 74
+	for i, k in ipairs(S.E.rel) do local x = S:ref_rel(k) y = self:item("rel" .. i, x0, y, w, 96, S:t(x.t), S:t(x.d), "", { risca = AMAR, faz = function() S:escolhe_rel(i) self._foco = nil self:refaz() self:foca(self:primeiro()) end }) end
+	self:texto(self._p, L("Você tem ", "You have ") .. #(S.E.B.rel or {}) .. L(" de ", " of ") .. S.REL_MAX .. ".", 16, MUDO, x0, y + 4, w, 20)
+end
+function T:abre_frente(v)
+	self:troca_tela("_frente", v or nil, "frente")
+end
+-- COMECAR NA FRENTE: paga da offshore
+function T:frente(x0, w, H)
+	self:texto(self._p, L("COMEÇAR NA FRENTE", "HEAD START"), 34, CLARO, x0, 0, w * 0.6, 36)
+	self:texto(self._p, L("offshore: ", "offshore: ") .. dinheiro(managers.money:offshore()), 20, AMAR, x0 + w * 0.5, 4, w * 0.5, 30, { align = "right" })
+	self:texto(self._p, L("Você faz as escolhas de build dos rounds pulados, mas eles não dão pote, cartas nem marcos. O preço dobra a cada round.", "You make the build choices of the skipped rounds, but they give no pot, cards or milestones. The price doubles each round."), 16, MUDO, x0, 40, w, 40, { wrap = true, vertical = "top" })
+	local y = 90
+	for k = 1, S.PULO_MAX do
+		local p = self:botao(x0, y, w, 54, function()
+			managers.system_menu:show({ title = L("COMEÇAR NO HEIST ", "START AT HEIST ") .. (k + 1), text = L("Isto custa ", "This costs ") .. dinheiro(S:preco_pulo(k)) .. L(" da sua offshore e não tem volta. O equipamento que está nas setas é o que vale.", " from your offshore and can't be undone. The gear on the arrows is what you take."), button_list = {
+				{ text = managers.localization:text("dialog_yes"), callback_func = function() if S:pula(k) then MenuCallbackHandler:save_progress() if S.tela then S.tela._frente, S.tela._sinal, S.tela._foco = nil, nil, nil S.tela:refaz() end end end },
+				{ text = managers.localization:text("dialog_no"), cancel_button = true } } })
+		end, { morto = not S:pode_pular(k), id = "pulo" .. k })
+		self:texto(p, L("Heist ", "Heist ") .. (k + 1), 20, Color.white, 16, 0, 120, 54)
+		self:texto(p, S:dif_nome(k + 1), 17, MUDO, 140, 0, 200, 54)
+		self:texto(p, dinheiro(S:preco_pulo(k)), 20, AMAR, w - 230, 0, 218, 54, { align = "right" })
+		y = y + 59
+	end
+	local p = self:botao(x0, H - 46, w, 40, function() self:abre_frente(false) end, { id = "volta", cor = AZUL, forte = Color(1, 0.45, 0.75, 1) })
+	self:texto(p, L("Voltar para a build", "Back to the build"), 20, Color.black, 0, 0, w, 40, { align = "center" })
+end
+function T:abre_loja(v)
+	self:troca_tela("_loja", v or nil, "loja")
+end
+-- LOJA E CONTRATO: ocupa o lado da build. Cada linha e um botao; as que nao valem agora ficam apagadas e dizem por que
+local NAO = { ja = { "já comprado neste heist", "already bought this heist" }, nada = { "não serve agora", "no use right now" }, caro = { "falta pote", "not enough pot" } }
+function T:loja(x0, w, H)
+	local E = S.E
+	self:texto(self._p, L("LOJA", "SHOP"), 34, CLARO, x0, 0, w * 0.4, 36)
+	self:texto(self._p, L("pote: ", "pot: ") .. E.pote .. L(" moedas, valem ", " coins, worth ") .. dinheiro((S:valor(E, E.pote))), 20, AMAR, x0 + w * 0.4, 4, w * 0.6, 30, { align = "right" })
+	self:texto(self._p, L("Cada compra sai do que você levaria, e a próxima custa 1 a mais.", "Every purchase comes out of what you'd take home, and the next one costs 1 more."), 16, MUDO, x0, 38, w, 20)
+	local y, lh = 60, #(E.B.rel or {}) > 1 and 48 or 56
+	local function l(id, nome, desc, lado, morto, faz, cor)
+		local p = self:botao(x0, y, w, lh, faz, { morto = morto, risca = cor, id = id })
+		self:texto(p, nome, 20, Color.white, 16, lh > 50 and 5 or 1, w - 190, 24)
+		self:texto(p, desc, 16, Color(1, 0.81, 0.83, 0.86), 16, lh - 26, w - 190, 22)
+		self:texto(p, lado, 19, AMAR, w - 176, 0, 164, lh, { align = "right" })
+		y = y + lh + 5
+	end
+	l("sortear", L("Sortear de novo", "Reroll"), L("Troca o que foi oferecido depois deste heist, menos os heists.", "Replaces what was offered after this heist, except the heists."), E.gratis and L("grátis", "free") or E.custo .. "", not S:pode_sortear() or not E.gratis and E.pote < E.custo, function() if S:sorteia_de_novo() then self:abre_loja(false) self._foco = nil self:foca(self:primeiro()) end end)
+	local V = {}
+	if E.vitrine then for _, k in ipairs(E.vitrine) do V[#V + 1] = S:item(k) end else V = S.LOJA end -- sequencia de antes da 1.7: tudo a venda
+	for _, x in ipairs(V) do
+		local pq = S:por_que_nao(x.k)
+		local pr = S:preco_loja(x.k)
+		l("item_" .. x.k, S:t(x.t), S:t(x.d), pq and pq ~= "caro" and S:t(NAO[pq]) or pr == 0 and L("grátis", "free") or E.promo == x.k and L("metade: ", "half price: ") .. pr or pr .. "", pq ~= nil, function()
+			local ok, o = S:compra(x.k)
+			if ok then
+				if x.k == "pericia" or x.k == "ace" then S:recado((x.k == "ace" and L("Agora é ace: ", "Now aced: ") or L("Perícia nova: ", "New skill: ")) .. S:sk_nome(o) .. "\n\n" .. S:descricao(o, x.k == "ace")) end
+				if x.k == "reliquia" then local q = S:ref_rel(o) S:recado(L("Relíquia: ", "Relic: ") .. S:t(q.t) .. "\n\n" .. S:t(q.d)) end
+				self._sinal = nil
+				self:refaz()
+			end
+		end)
+	end
+	local c = E.ct and S:contrato(E.ct)
+	if c then
+		self:texto(self._p, L("CONTRATO DESTE HEIST", "THIS HEIST'S CONTRACT"), 18, CLARO, x0, y + 4, w, 22)
+		y = y + 28
+		l("contrato", S:t(c.t), S:t(c.d), E.ct_ok and L("aceito, paga ", "on, pays ") .. S:paga_ct(c) or L("aposta ", "stake ") .. S:aposta() .. L(", paga ", ", pays ") .. S:paga_ct(c), E.ct_ok or E.pote < S:aposta(), function() if S:aceita_contrato() then self:refaz() end end, LAR)
+	end
+	if #(E.B.rel or {}) > 0 then
+		self:texto(self._p, L("SUAS RELÍQUIAS (vende 1 por heist)", "YOUR RELICS (sell 1 per heist)"), 18, CLARO, x0, y + 4, w, 22)
+		y = y + 28
+		for _, k in ipairs(E.B.rel) do local q = S:ref_rel(k) if q then l("vende_" .. k, S:t(q.t), S:t(q.d), S:pode_vender(k) and L("vender por ", "sell for ") .. S.REL_VENDE or L("fica", "keep"), not S:pode_vender(k), function() if S:vende(k) then self:refaz() end end, AMAR) end end
+	end
+	self:volta(x0, w, H, function() self:abre_loja(false) end)
+end
+function T:abre_sala(v)
+	local b = self._foco and self._bt[self._foco]
+	if v and not self._sala then self._de = b and b.id ~= "sala" and b.id or nil end
+	self._sala, self._loja, self._frente, self._outra = v or nil, nil, nil, nil
+	self:trava_voltar(self._sala)
+	self._foco, self._col = nil, nil
+	self:refaz()
+	if not self._sala then self._foco = self:pelo_id(self._de) or self._foco self:pinta() end
+end
+function T:back_pressed()
+	local t = Application:time()
+	if self._volta_t and t >= self._volta_t and t - self._volta_t < 0.25 then return true end -- "back" e "cancel" sao o mesmo botao e chegam juntos
+	self._volta_t = t
+	if S.E and S.E.fim then return true end
+	managers.menu_component:post_event("menu_exit")
+	if self._loja then self:abre_loja(false) return true end
+	if self._frente then self:abre_frente(false) return true end
+	if self._outra then self:abre_outra(nil) return true end
+	self:abre_sala(not self._sala)
+	return true
+end
 function T:refaz()
+	local lugar = self:lugar_do_foco()
 	local raiz = self._ws:panel()
 	if alive(self._p) then raiz:remove(self._p) end
 	self._p = raiz:panel({ layer = self._camada })
@@ -175,22 +376,48 @@ function T:refaz()
 	local x0 = math.floor(W * 0.47)
 	local w = W - x0
 	if not E then return end
-	if E.fim then self:fim(x0, w, H) return self:pinta() end
-	local b = self:botao(0, 0, 190, 34, function() self._sala = not self._sala self:refaz() end)
+	if E.fim and (self._sala or self._loja or self._frente or self._outra) then self._sala, self._loja, self._frente, self._outra = nil, nil, nil, nil self:trava_voltar(nil) end -- a tela final nunca abre por baixo do painel da sala
+	if E.fim then self:menu_da_sala() self:fim(x0, w, H) self:devolve_foco(lugar) self:foco_inicial() return self:pinta() end
+	local b = self:botao(0, 0, 190, 34, function() self:abre_sala(not self._sala) end, { id = "sala" })
 	self:texto(b, self._sala and L("Voltar para a build", "Back to the build") or L("Sala e opções", "Lobby and options"), 18, Color.white, 6, 0, 178, 34, { align = "center" })
 	self:menu_da_sala()
-	if self._sala then return self:pinta() end
+	if self._sala then self._foco = nil return self:pinta() end
+	S:confere_chefe()
+	local function pronta() self:devolve_foco(lugar) self:foco_inicial() self:pinta() return self:veste_boneco() end
+	if E.rel then self._loja, self._outra = nil, nil self:reliquia(x0, w, H) return pronta() end
+	if self._outra then
+		if self["t_" .. self._outra] and (E.fase == "comeco") == (self._outra ~= "contato") and (self._outra ~= "contato" or E.contato) then self["t_" .. self._outra](self, x0, w, H) return pronta() end
+		self._outra = nil
+	end
+	if self._frente and E.fase == "comeco" then self:frente(x0, w, H) self:devolve_foco(lugar) self:foco_inicial() self:pinta() return self:veste_boneco() end
+	if self._loja and E.fase ~= "comeco" then self:loja(x0, w, H) self:devolve_foco(lugar) self:foco_inicial() self:pinta() return self:veste_boneco() end
 	local y = 0
 	local comeco = E.fase == "comeco"
 	self:texto(self._p, comeco and L("VISTA-SE", "SUIT UP") or L("HEIST " .. E.h, "HEIST " .. E.h), 34, CLARO, x0, y, w * 0.34, 36)
-	self:texto(self._p, comeco and L("nova sequência, primeiro no ", "new run, first one on ") .. S:dif_nome(S:heist_da_vez()) or L("vencido, próximo no ", "cleared, next on ") .. S:dif_nome(S:heist_da_vez()), 18, Color.white, x0 + w * 0.27, y + 6, w * 0.44, 28)
+	self:texto(self._p, comeco and L("nova sequência, primeiro no ", "new run, first one on ") .. S:dif_nome(S:heist_da_vez()) or (E.pulo and L("pulado, próximo no ", "skipped, next on ") or L("vencido, próximo no ", "cleared, next on ")) .. S:dif_nome(S:heist_da_vez()), 18, Color.white, x0 + w * 0.27, y + 6, w * 0.44, 28)
 	self:texto(self._p, L("pote: ", "pot: ") .. E.pote .. (E.pote == 1 and L(" moeda", " coin") or L(" moedas", " coins")), 20, AMAR, x0 + w * 0.7, y + 4, w * 0.3, 30, { align = "right" })
-	y = 42
+	local g = E.ganhou
+	if g then
+		local l = { L("heist ", "heist ") .. g.heist }
+		if g.lider > 0 then l[#l + 1] = L("líder ", "leader ") .. g.lider end
+		if g.bolsas > 0 then l[#l + 1] = L("bolsas ", "bags ") .. g.bolsas end
+		if (g.juros or 0) > 0 then l[#l + 1] = L("juros ", "interest ") .. g.juros end
+		if (g.divida or 0) > 0 then l[#l + 1] = "Locke " .. g.divida end
+		if g.premio then l[#l + 1] = g.premio end
+		if g.chefe4 then l[#l + 1] = L("chefe 4", "boss 4") end
+		if g.fugiu then l[#l + 1] = L("o chefe escapou", "the boss got away") end
+		if g.meia then l[#l + 1] = L("entrou no fim, metade", "joined late, half") end
+		if g.contrato > 0 then l[#l + 1] = L("contrato ", "contract ") .. g.contrato elseif g.falhou then l[#l + 1] = L("contrato não cumprido", "contract not met") end
+		self:texto(self._p, "+ " .. table.concat(l, ", "), 14, MUDO, x0 + w * 0.5, 28, w * 0.5, 16, { align = "right" })
+	end
+	local ti = S:titulo()
+	if ti then self:texto(self._p, ti, 14, AMAR, x0, 32, w * 0.4, 16) end
+	y = 48
 	local meio = (w - 6) / 2
 	if E.sk then
 		for i, k in ipairs(E.sk) do
 			local d, sel = tweak_data.skilltree.skills[k.k], E.skPos == i
-			local p = self:botao(x0 + (i - 1) * (meio + 6), y, meio, 92, function() E.skPos = i S:guarda_arquivo() self:refaz() end, { cor = sel and CLARO or nil, forte = sel and CLARO or nil })
+			local p = self:botao(x0 + (i - 1) * (meio + 6), y, meio, 92, function() E.skPos = i S:guarda_arquivo() self:refaz() end, { id = "sk" .. i, cor = sel and CLARO or nil, forte = sel and CLARO or nil })
 			local xy = d.icon_xy or { 0, 0 }
 			self:figura(p, "guis/" .. (d.texture_bundle_folder and "dlcs/" .. d.texture_bundle_folder .. "/" or "") .. "textures/pd2/skilltree_2/icons_atlas_2", { xy[1] * 80, xy[2] * 80, 80, 80 }, 6, 18, 56, 56)
 			if sel then p:rect({ color = Color(1, 0.05, 0.07, 0.11), x = 4, y = 16, w = 60, h = 60, layer = 1 }) end
@@ -198,7 +425,9 @@ function T:refaz()
 			local nome = managers.localization:text(d.name_id) .. (k.ace and " (ace)" or "")
 			self:texto(p, nome, 19, sel and Color.black or Color.white, 68, 5, meio - 150, 22)
 			self:texto(p, S:t(S.RARO[pr]), 16, sel and Color(1, 0.45, 0.30, 0) or AMAR, meio - 80, 5, 74, 22, { align = "right" })
-			self:texto(p, S:descricao(k.k, k.ace), 16, sel and Color(1, 0.2, 0.2, 0.2) or Color(1, 0.81, 0.83, 0.86), 68, 27, meio - 76, 62, { wrap = true, vertical = "top" })
+			local cb = not k.ace and S:combo_de(k.k)
+			self:texto(p, S:descricao(k.k, k.ace), 16, sel and Color(1, 0.2, 0.2, 0.2) or Color(1, 0.81, 0.83, 0.86), 68, 27, meio - 76, cb and 44 or 62, { wrap = true, vertical = "top" })
+			if cb then self:texto(p, L("Completa: ", "Completes: ") .. S:t(cb.t), 15, sel and Color(1, 0.45, 0.30, 0) or AMAR, 68, 72, meio - 76, 18) end
 		end
 		y = y + 98
 	end
@@ -207,7 +436,7 @@ function T:refaz()
 		y = y + 22
 		for i, k in ipairs(E.pol) do
 			local d, sel = S:ref(k), E.polPos == i
-			local p = self:botao(x0 + (i - 1) * (meio + 6), y, meio, 74, function() E.polPos = i S:guarda_arquivo() self:refaz() end, { cor = sel and CLARO or nil, forte = sel and CLARO or nil, risca = LAR })
+			local p = self:botao(x0 + (i - 1) * (meio + 6), y, meio, 74, function() E.polPos = i S:guarda_arquivo() self:refaz() end, { id = "pol" .. i, cor = sel and CLARO or nil, forte = sel and CLARO or nil, risca = LAR })
 			self:texto(p, S:t(d.t), 19, sel and Color.black or Color.white, 14, 5, meio - 100, 22)
 			self:texto(p, S:t(S.PESO[d.p]), 16, sel and Color(1, 0.6, 0.25, 0) or LAR, meio - 82, 5, 74, 22, { align = "right" })
 			self:texto(p, S:t(d.d), 16, sel and Color(1, 0.2, 0.2, 0.2) or Color(1, 0.81, 0.83, 0.86), 14, 27, meio - 22, 44, { wrap = true, vertical = "top" })
@@ -216,7 +445,7 @@ function T:refaz()
 	end
 	-- pecas
 	local pe_h = 146 -- heists e botoes de baixo
-	local lh = math.min(66, math.floor((H - y - pe_h - (#E.B.sk > 0 and 40 or 0) - (#S:policia() > 0 and 20 or 0)) / 6) - 3)
+	local lh = math.min(66, math.floor((H - y - pe_h - (#E.B.sk > 0 and 40 or 0) - (#S:policia() > 0 and 20 or 0) - ((#(E.B.rel or {}) > 0 or #S:combos() > 0) and 20 or 0)) / 6) - 3)
 	for _, s in ipairs(S.SLOT) do
 		self:linha(s, x0, y, w, lh)
 		y = y + lh + 3
@@ -233,6 +462,10 @@ function T:refaz()
 		end
 		y = y + t + 3
 	end
+	local meu = {}
+	for _, c in ipairs(S:combos()) do meu[#meu + 1] = S:t(c.t) end
+	for _, k in ipairs(E.B.rel or {}) do local q = S:ref_rel(k) if q then meu[#meu + 1] = S:t(q.t) end end
+	if #meu > 0 then self:texto(self._p, L("Valendo: ", "Active: ") .. table.concat(meu, ", "), 16, AMAR, x0, y, w, 18) y = y + 20 end
 	local POL = S:policia()
 	if #POL > 0 then
 		local n = {}
@@ -242,6 +475,8 @@ function T:refaz()
 	end
 	self:pe(x0, H - pe_h + 4, w)
 	S:anuncia()
+	self:devolve_foco(lugar)
+	self:foco_inicial()
 	self:pinta()
 	self:veste_boneco()
 end
@@ -250,13 +485,14 @@ function T:linha(s, x0, y, w, h)
 	local op, v = E.O[s], S:atual(s)
 	local ab = op and #op > 1
 	local p = self._p:panel({ x = x0, y = y, w = w, h = h, layer = 1 })
-	p:rect({ color = ESCURO, layer = 0 })
+	local fundo = p:rect({ color = ESCURO, layer = 0 })
 	local nova = E.fase ~= "comeco" and ab and (E.pos[s] or 1) > 1
 	if not ab and E.fase ~= "comeco" then p:set_alpha(0.55) end
 	local seta = 34
 	if ab then
 		for _, d in ipairs({ -1, 1 }) do
-			local q = self:botao(d < 0 and x0 or x0 + w - seta, y, seta, h, function() self:gira(s, d) end, { cor = Color(0, 0, 0, 0), forte = Color(0.9, 0.16, 0.30, 0.48) })
+			local q, bt = self:botao(d < 0 and x0 or x0 + w - seta, y, seta, h, function() self:gira(s, d) end, { cor = Color(0, 0, 0, 0), forte = Color(0.9, 0.16, 0.30, 0.48), id = "slot_" .. s })
+			bt.slot, bt.lado, bt.fundo = s, d, fundo
 			self:texto(q, d < 0 and "<" or ">", 30, Color.white, 0, 0, seta, h, { align = "center" })
 		end
 	end
@@ -301,20 +537,31 @@ function T:pe(x0, y, w)
 	local falta = S:falta()
 	local dono = S:dono()
 	local tw = (w - 12) / 3
-	self:texto(self._p, falta == "pericia" and L("Escolha uma perícia para seguir", "Pick a skill to go on") or falta == "policia" and L("Escolha o reforço da polícia para seguir", "Pick the police upgrade to go on") or dono and L("Escolha o próximo heist", "Pick the next heist") or sala_diz(), 17, Color.white, x0, y, w, 20)
+	self:texto(self._p, falta == "pericia" and L("Escolha uma perícia para seguir", "Pick a skill to go on") or falta == "policia" and L("Escolha o reforço da polícia para seguir", "Pick the police upgrade to go on") or E.pulo and L("Round pulado ", "Skipped round ") .. ((E.pulou or 0) - E.pulo) .. L(" de ", " of ") .. (E.pulou or 0) or S:tem_chefe(S:heist_da_vez()) and dono and L("Heist do chefe: escolha o esquadrão que vem junto. Derrube o líder e leve uma relíquia", "Boss heist: pick the squad that joins in. Take down the leader for a relic") or dono and L("Escolha o próximo heist", "Pick the next heist") or sala_diz(), 17, Color.white, x0, y, w, 20)
+	if E.pulo then
+		local ok = not (E.sk and not E.skPos or E.pol and not E.polPos)
+		self:texto(self._p, L("Escolha o que quiser levar deste round. Ele não rende pote nem cartas.", "Pick what you want from this round. It gives no pot or cards."), 17, MUDO, x0, y + 28, w, 40, { wrap = true })
+		local p = self:botao(x0, y + 94, w, 40, function() if S:segue() then self._sinal, self._foco, self._col = nil, nil, nil self:refaz() self:foca(self:primeiro()) end end, { id = "segue", morto = not ok, cor = ok and AZUL or nil, forte = ok and Color(1, 0.45, 0.75, 1) or nil })
+		self:texto(p, E.pulo == 1 and L("Próximo round (falta 1)", "Next round (1 left)") or L("Próximo round (faltam ", "Next round (") .. E.pulo .. L(")", " left)"), 20, ok and Color.black or Color.white, 0, 0, w, 40, { align = "center" })
+		return
+	end
 	y = y + 22
 	local preso = falta == "pericia" or falta == "policia"
 	local sala = S:da_sala()
 	for i, id in ipairs(dono and E.prox or sala and sala.prox or {}) do
 		local m, nome = S:heist(id)
 		local sel = (dono and E.qual or sala and sala.qual) == i
-		local p = self:botao(x0 + (i - 1) * (tw + 6), y, tw, 66, function() if dono then self:escolhe(i) end end, { morto = preso and dono or not dono and not sel, cor = sel and AZUL or nil, forte = sel and AZUL or nil })
+		local p, bt = self:botao(x0 + (i - 1) * (tw + 6), y, tw, 66, function() if dono then self:escolhe(i) end end, { id = "heist" .. i, morto = preso and dono or not dono and not sel, cor = sel and AZUL or nil, forte = sel and AZUL or nil })
+		bt.heist = true
 		if m then
 			local tex, r = tweak_data.hud_icons:get_icon_data(m.icon)
 			local b = self:figura(p, tex, r, 0, 0, tw, 66, Color(sel and 0.9 or 0.5, 1, 1, 1))
 			if b then b:set_blend_mode("add") b:set_layer(1) end
 		end
 		p:rect({ color = sel and AZUL or Color(0.8, 0.02, 0.03, 0.05), y = 42, h = 24, layer = 2 })
+		local ch = S:tem_chefe(S:heist_da_vez()) and S:chefes()[i]
+		local pr = ch and S:t(S.CHEFE_NOME[ch]) or S:premio_nome(i)
+		if pr then p:rect({ color = Color(0.7, 0.02, 0.03, 0.05), y = 0, h = 20, layer = 2 }) self:texto(p, pr, 16, ch and S.CHEFE_COR[ch] or AMAR, 4, 1, tw - 8, 18, { align = "center" }) end
 		self:texto(p, nome .. (S.SO_SILENCIO[id] and L(" (em silêncio)", " (stealth)") or ""), 17, sel and Color.black or Color.white, 4, 43, tw - 8, 22, { align = "center" })
 	end
 	y = y + 72
@@ -325,16 +572,25 @@ function T:pe(x0, y, w)
 		bx = bx + larg + 6
 	end
 	local pronto = not falta
-	local n = 2 + (S:pode_sortear() and 1 or 0) + (S:pode_parar() and 1 or 0)
+	local loja = E.fase ~= "comeco"
+	local cont = loja and E.contato and S:contato_txt()
+	local n = (loja and 3 or 5) + (S:pode_parar() and 1 or 0) + (cont and 1 or 0)
 	local resto = (w - 150 - n * 6) / n
-	if S:pode_sortear() then b(L("Sortear de novo (", "Reroll (") .. E.custo .. ")", resto, function() S:pergunta("sortear") end, { morto = E.pote < E.custo }) end
-	if S:pode_parar() then b(L("Parar e levar ", "Stop and take ") .. E.pote, resto, function() S:pergunta("parar") end, { letra = AMAR }) end
-	b(L("Pausar", "Pause"), resto, function() S:pergunta("pausar") end)
-	b(L("Desistir", "Give up"), resto, function() S:pergunta("desistir") end)
-	if dono then b(L("COMEÇAR", "START"), 150, function() S:joga() end, { morto = not pronto, cor = pronto and AZUL or nil, forte = pronto and Color(1, 0.45, 0.75, 1) or nil, letra = pronto and Color.black or nil }) end
+	if loja then b(E.ct_ok and L("Loja (contrato)", "Shop (contract)") or L("Loja", "Shop"), resto, function() self:abre_loja(true) end, { letra = AMAR, id = "loja" }) end
+	if cont then b(cont, resto, function() self:abre_outra("contato") end, { letra = LAR, id = "contato" }) end
+	if S:pode_parar() then b(L("Parar e levar ", "Stop and take ") .. E.pote, resto, function() S:pergunta("parar") end, { letra = AMAR, id = "parar" }) end
+	if not loja then
+		local kt for _, q in ipairs(S.KIT) do if q.k == (E.kit or "padrao") then kt = S:t(q.t) end end
+		b(L("Kit: ", "Kit: ") .. (kt or "?"), resto, function() self:abre_outra("kit") end, { letra = AMAR, id = "kit" })
+		b(#(E.pac or {}) > 0 and L("Pacto: ", "Pact: ") .. #E.pac or L("Pacto", "Pact"), resto, function() self:abre_outra("pacto") end, { letra = AMAR, id = "pacto" })
+	end
+	if not loja then b(L("Começar na frente", "Head start"), resto, function() self:abre_frente(true) end, { letra = AMAR, id = "frente" }) end
+	b(L("Pausar", "Pause"), resto, function() S:pergunta("pausar") end, { id = "pausar" })
+	b(L("Desistir", "Give up"), resto, function() S:pergunta("desistir") end, { id = "desistir" })
+	if dono then b(L("COMEÇAR", "START"), 150, function() S:joga() end, { id = "comecar", morto = not pronto, cor = pronto and AZUL or nil, forte = pronto and Color(1, 0.45, 0.75, 1) or nil, letra = pronto and Color.black or nil }) end
 end
 function T:escolhe(i)
-	S.E.qual = i
+	S:marca_heist(i)
 	local id = S.E.prox[i]
 	managers.crime_spree:select_mission(id)
 	managers.crime_spree:send_crime_spree_mission_data(i, id, true)
@@ -346,23 +602,35 @@ function T:fim(x0, w, H)
 	local y = H * 0.28
 	self._p:rect({ color = ESCURO, x = x0, y = y - 14, w = w, h = 250, layer = 1 })
 	self:texto(self._p, t, 34, CLARO, x0 + 20, y, w - 40, 40)
-	self:texto(self._p, f.como == "parou" and L("Pote inteiro: ", "Whole pot: ") .. f.m .. L(" moedas.", " coins.") or L("Metade do pote: ", "Half the pot: ") .. f.m .. L(" moedas.", " coins."), 22, AMAR, x0 + 20, y + 48, w - 40, 28)
-	self:texto(self._p, L("Vale ", "Worth ") .. dinheiro(f.m * S.PAGA) .. L(" na mão e ", " in cash and ") .. managers.experience:cash_string(f.m * S.XP, "") .. L(" de experiência.", " experience."), 20, Color.white, x0 + 20, y + 80, w - 40, 28)
+	self:texto(self._p, f.como == "parou" and L("Pote inteiro: ", "Whole pot: ") .. f.m .. L(" moedas.", " coins.") or math.floor(100 * f.m / math.max(1, E.pote) + 0.5) .. L("% do pote: ", "% of the pot: ") .. f.m .. L(" moedas.", " coins."), 22, AMAR, x0 + 20, y + 48, w - 40, 28)
+	if not f.din then f.din, f.exp = S:valor(E, f.m) end
+	self:texto(self._p, L("Vale ", "Worth ") .. dinheiro(f.din) .. L(" na mão e ", " in cash and ") .. managers.experience:cash_string(f.exp, "") .. L(" de experiência.", " experience."), 20, Color.white, x0 + 20, y + 78, w - 40, 26)
+	local cards = (E.cards or 0) + (E.loot or 0)
+	local extra = cards .. (cards == 1 and L(" carta de loot", " loot card") or L(" cartas de loot", " loot cards"))
+	if (E.blocos or 0) > 0 then extra = extra .. (E.blocos == 1 and L(", e um visual raro ou 5 cartas", ", and a rare cosmetic or 5 cards") or L(", e " .. E.blocos .. " vezes um visual raro ou 5 cartas", ", and " .. E.blocos .. " times a rare cosmetic or 5 cards")) end
+	self:texto(self._p, extra .. ".", 18, MUDO, x0 + 20, y + 106, w - 40, 24)
 	local p = self:botao(x0 + 20, y + 150, w - 40, 56, function()
-		local m = S:saca()
+		local m, pr = S:saca()
 		if WalletGuiObject then pcall(WalletGuiObject.refresh) end
 		MenuCallbackHandler:save_progress()
 		S:novo()
 		S:espelha()
 		self._sinal = nil
 		self:refaz()
-	end, { cor = AZUL, forte = Color(1, 0.45, 0.75, 1) })
-	self:texto(p, f.m > 0 and L("Sacar e começar outra", "Cash out and start another") or L("Começar outra", "Start another"), 24, Color.black, 0, 0, w - 40, 56, { align = "center" })
+		local txt = pr and S:conta_premio(pr)
+		if txt then S:recado(txt) end
+	end, { id = "sacar", cor = AZUL, forte = Color(1, 0.45, 0.75, 1) })
+	self:texto(p, (f.m > 0 or (E.cards or 0) > 0) and L("Sacar e começar outra", "Cash out and start another") or L("Começar outra", "Start another"), 24, Color.black, 0, 0, w - 40, 56, { align = "center" })
 end
 
 -- ---------- mouse, teclado e controle ----------
 function T:pinta()
-	for i, b in ipairs(self._bt) do b.f:set_color(self._foco == i and not b.morto and b.forte or b.cor) end
+	local a = self._foco and self._bt[self._foco]
+	for i, b in ipairs(self._bt) do
+		local s = a and a.slot and a.slot == b.slot -- a linha de equipamento acende inteira
+		b.f:set_color((self._foco == i or s) and not b.morto and b.forte or b.cor)
+		if b.fundo then b.fundo:set_color(s and Color(0.85, 0.10, 0.16, 0.26) or ESCURO) end
+	end
 end
 function T:foca(i)
 	if self._foco == i then return end
@@ -372,6 +640,13 @@ function T:foca(i)
 end
 function T:mouse_moved(o, x, y)
 	if not alive(self._p) then return end
+	if self._mx == x and self._my == y then return self._mq, self._mi end -- o jogo repete a posicao a cada quadro: mouse parado nao rouba o foco do controle
+	self._mx, self._my = x, y
+	self._mq, self._mi = self:mouse_em(x, y)
+	return self._mq, self._mi
+end
+function T:mouse_em(x, y)
+	self._col = nil
 	for i, b in ipairs(self._bt) do if b.p:inside(x, y) then self:foca(i) return true, b.morto and "arrow" or "link" end end
 	self:foca(nil)
 end
@@ -382,25 +657,38 @@ end
 function T:aperta(i)
 	local b = self._bt[i]
 	if not b then return end
-	if b.morto then managers.menu_component:post_event("menu_error") return true end
+	if b.morto or S.partiu and Application:time() - S.partiu < 0.5 then managers.menu_component:post_event("menu_error") return true end -- partida dada: nenhum botao mexe mais na build
 	managers.menu_component:post_event("menu_enter")
 	local ok, e = pcall(b.faz)
 	if not ok then log("[Retold] tela da sequencia: " .. tostring(e)) end
 	return true
 end
-function T:confirm_pressed() if self._foco then return self:aperta(self._foco) end end
+function T:confirm_pressed()
+	if self._sala then return end -- os itens da sala sao do jogo: o A e deles
+	if not self._foco then self:foca(self:primeiro()) return true end
+	return self:aperta(self._foco)
+end
+-- LB e RB trocam a peca da linha em foco
+local function troca(d) return function(self) local b = not self._sala and self._foco and self._bt[self._foco] if b and b.slot then managers.menu_component:post_event("menu_enter") self:gira(b.slot, d) return true end end end
+T.previous_page, T.next_page = troca(-1), troca(1)
 function T:anda(dx, dy)
 	local a = self._foco and self._bt[self._foco]
-	if not a then self:foca(#self._bt > 0 and #self._bt or nil) return true end
-	local ax, ay = a.p:center()
+	if not a or a.morto then self:foca(self:primeiro()) return true end
+	local L, l, c = self:linhas()
+	for i, k in ipairs(L) do for j, q in ipairs(k) do if q.i == self._foco or a.slot and q.slot == a.slot then l, c = i, j end end end
+	if not l then self:foca(self:primeiro()) return true end
+	if dx ~= 0 then
+		if a.slot then managers.menu_component:post_event("menu_enter") self:gira(a.slot, dx) return true end
+		local q = L[l][c + dx]
+		if q then self:foca(q.i) self._col = q.x end
+		return true
+	end
+	local alvo = L[l + dy]
+	if not alvo then return true end
+	if not self._col and not a.slot then self._col = L[l][c].x end -- a coluna fica guardada ao atravessar o equipamento
 	local m, melhor
-	for i, b in ipairs(self._bt) do if i ~= self._foco and not b.morto then
-		local x, y = b.p:center()
-		local vx, vy = x - ax, y - ay
-		local frente, lado = vx * dx + vy * dy, math.abs(vx * dy) + math.abs(vy * dx)
-		if frente > 4 then local n = frente + lado * 2.2 if not m or n < m then m, melhor = n, i end end
-	end end
-	if melhor then self:foca(melhor) end
+	for _, q in ipairs(alvo) do local d = math.abs(q.x - (self._col or 0)) if not m or d < m then m, melhor = d, q end end
+	self:foca(melhor.i)
 	return true
 end
 for _, k in ipairs({ { "move_up", 0, -1 }, { "move_down", 0, 1 }, { "move_left", -1, 0 }, { "move_right", 1, 0 } }) do T[k[1]] = function(self) if self._sala then return end return self:anda(k[2], k[3]) end end
@@ -419,12 +707,12 @@ function S:recado(t) managers.system_menu:show({ title = L("SEQUÊNCIA DE CRIMES
 function S:pergunta(q)
 	local E = self.E
 	if not E then return end
-	local meio = math.floor(E.pote / 2)
+	local meio = math.floor(E.pote * S:parte("desistiu") + 0.001)
 	local d = {
 		sortear = { L("Sortear de novo", "Reroll"), L("Troca tudo que foi oferecido depois deste heist, menos os heists. Custa " .. E.custo .. " do pote, e o próximo sorteio custa o dobro.", "Replaces everything offered after this heist, except the heists. Costs " .. E.custo .. " from the pot, and the next reroll costs double."), function() S:sorteia_de_novo() end },
 		parar = { L("Parar aqui", "Stop here"), L("Você leva o pote inteiro: " .. E.pote .. " moedas. A sequência acaba.", "You take the whole pot: " .. E.pote .. " coins. The run ends."), function() S:acaba("parou") end },
 		pausar = { L("Pausar", "Pause"), L("A sequência fica guardada do jeito que está. Jogue outros modos com o seu inventário de sempre e volte pela Crime Spree quando quiser.", "The run is kept exactly as it is. Play other modes with your usual inventory and come back through Crime Spree whenever you want."), function() MenuCallbackHandler:save_progress() MenuCallbackHandler:_dialog_leave_lobby_yes() return true end },
-		desistir = { L("Desistir", "Give up"), L("A sequência acaba e você leva metade do pote: " .. meio .. " moedas.", "The run ends and you take half the pot: " .. meio .. " coins."), function() S:acaba("desistiu") end }
+		desistir = { L("Desistir", "Give up"), L("A sequência acaba e você leva " .. math.floor(100 * S:parte("desistiu") + 0.5) .. "% do pote: " .. meio .. " moedas.", "The run ends and you take " .. math.floor(100 * S:parte("desistiu") + 0.5) .. "% of the pot: " .. meio .. " coins."), function() S:acaba("desistiu") end }
 	}
 	d = d[q]
 	managers.system_menu:show({ title = d[1], text = d[2], button_list = {
@@ -432,13 +720,22 @@ function S:pergunta(q)
 		{ text = managers.localization:text("dialog_no"), cancel_button = true }
 	} })
 end
+-- 1.5.1: comecar o heist fecha todos os menus na hora. No controle (e no Enter), o aperto chega de dentro do MenuInput:update do jogo, que logo depois ainda usa o menu aberto: fechar ali derrubava o jogo.
+-- Por isso a partida so e dada no quadro seguinte, fora do update do menu. Enquanto isso, outro aperto em COMECAR nao faz nada.
+local ESPERA = 3
 function S:joga()
+	local t = Application:time()
+	if self.partiu and t >= self.partiu and t - self.partiu < ESPERA then return end
 	if not self.E or self.E.fim or self:falta() or not self:dono() then managers.menu_component:post_event("menu_error") return end
 	local id = self.E.prox[self.E.qual]
 	self:fecha()
 	managers.crime_spree:select_mission(id)
 	if MenuCallbackHandler._update_outfit_information then pcall(MenuCallbackHandler._update_outfit_information, MenuCallbackHandler) end
-	MenuCallbackHandler:start_the_game()
+	self.partiu = t
+	DelayedCalls:Add("Retold_seq_parte", 0, function()
+		if not managers.menu:active_menu() or not managers.network:session() or not S:dono() then S.partiu = nil return end -- saiu da sala nesse meio tempo
+		MenuCallbackHandler:start_the_game()
+	end)
 end
 
 -- ---------- entra no lugar das telas da Crime Spree ----------

@@ -2,7 +2,7 @@
 	"name": "PAYDAY 2 Retold",
 	"description": "Police that think, squads with a leader, a clean HUD, a roguelite Crime Spree, less work per frame and modern controller aim, in a single mod.",
 	"author": "Retold project",
-	"version": "1.5",
+	"version": "1.7",
 	"blt_version": 2,
 	"priority": 2,
 	"dependencies": {
@@ -165,11 +165,31 @@
 			"script_path": "ordem.lua"
 		},
 		{
+			"hook_id": "lib/managers/menu/menuinput",
+			"script_path": "ordem.lua"
+		},
+		{
 			"hook_id": "lib/managers/localizationmanager",
 			"script_path": "ordem.lua"
 		},
 		{
 			"hook_id": "lib/units/cameras/fpcameraplayerbase",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/units/weapons/newraycastweaponbase",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/moneymanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/blackmarketmanager",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/blackmarketgui",
 			"script_path": "ordem.lua"
 		},
 		{
@@ -230,10 +250,6 @@
 		},
 		{
 			"hook_id": "lib/states/ingamewaitingforplayers",
-			"script_path": "ordem.lua"
-		},
-		{
-			"hook_id": "lib/managers/blackmarketmanager",
 			"script_path": "ordem.lua"
 		},
 		{
@@ -435,11 +451,31 @@
 			"script_path": "retold.lua"
 		},
 		{
+			"hook_id": "lib/managers/menu/menuinput",
+			"script_path": "retold.lua"
+		},
+		{
 			"hook_id": "lib/managers/localizationmanager",
 			"script_path": "retold.lua"
 		},
 		{
 			"hook_id": "lib/units/cameras/fpcameraplayerbase",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/units/weapons/newraycastweaponbase",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/moneymanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/blackmarketmanager",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/blackmarketgui",
 			"script_path": "retold.lua"
 		},
 		{
@@ -500,10 +536,6 @@
 		},
 		{
 			"hook_id": "lib/states/ingamewaitingforplayers",
-			"script_path": "retold.lua"
-		},
-		{
-			"hook_id": "lib/managers/blackmarketmanager",
 			"script_path": "retold.lua"
 		},
 		{

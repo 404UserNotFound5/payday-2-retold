@@ -39,7 +39,7 @@ Os dozers esperam a escolta, os escudos selam portas enquanto outro grupo entra,
 
 ## Cinco esquadrões caçam você
 
-Do Mayhem para cima, um esquadrão por vez pode entrar no assalto. O seu jeito de jogar decide qual vem. Cada um tem um líder com voz, um plano e um defeito.
+Do Mayhem para cima, um esquadrão por vez pode entrar no assalto, conforme o seu jeito de jogar. Abaixo do Mayhem, só vem o esquadrão que você escolhe no heist 5 da Crime Spree. Cada um tem um líder com voz, um plano e um defeito.
 
 ### Matilha
 
@@ -110,20 +110,33 @@ O mod só manda o que cada dificuldade deve ter. Dozers postos pela própria mis
 
 Você começa sem perícia e com arma pelada. A cada heist vencido, escolhe o que levar, e a polícia também melhora.
 
-<img src="assets/pt/crime-spree.svg" alt="Linha de dez heists: perícia e duas cartas a cada 2, armas a cada 3, colete e equipamento a cada 5, reforço da polícia nos heists 5 e 7, baralho novo ou saque no 10. O pote chega a 55 moedas." width="100%">
+<img src="assets/pt/crime-spree.svg" alt="Linha de dez heists: perícia e duas cartas a cada 2, armas a cada 3, colete e equipamento a cada 5, reforço da polícia nos heists 5 e 7, esquadrão do chefe nos heists 5 e 10, baralho novo ou saque no 10. O pote chega a 55 moedas." width="100%">
 
 - **As perícias têm raridade.** Quanto mais cara no jogo original, mais rara no começo.
-- **O pote cresce a cada heist.** De 10 em 10, dá para parar e levar tudo. Se perder, fica com metade.
+- **O pote cresce a cada heist.** De 10 em 10, dá para parar e levar tudo. Desistiu, leva 60%. Perdeu, 40%.
+- **A loja é paga com o pote.** Perícia extra, ace, carta do baralho, mais acessórios ou um reforço da polícia a menos: ficar mais forte custa o que você levaria.
+- **Cada heist oferece um contrato opcional,** como vencer sem usar arremessável. Aposte 1 moeda e ganhe de 3 a 5.
+- **A cada 5 heists, um chefe.** Cada um dos três heists traz um esquadrão somado à polícia de sempre, e o que a sua arma venceria fácil nunca aparece. Derrube o líder e leve uma relíquia, um item que muda uma regra da sequência.
+- **Cada heist mostra o prêmio,** e os mais longos pagam melhor. Pote guardado rende juros.
+- **Perícia e equipamento que se completam ganham um bônus com nome.** Kits de saída, pactos opcionais e contatos com propostas deixam cada sequência diferente.
+- **Líder de esquadrão e bolsa extra pagam moedas.** Cada heist vencido vale uma carta de loot, e a cada 10 vem um visual exclusivo que você ainda não tem ou mais 5 cartas.
+- **A moeda vale mais nos heists mais difíceis.** Também dá para pagar com a offshore e começar na frente, sem as recompensas dos heists pulados.
 - **Dá para pausar** em qualquer ponto, jogar outros modos e voltar para a mesma sequência.
 - **O seu inventário e as suas perícias de sempre não mudam.**
 
-<img src="assets/crime-spree-screen.jpg" alt="Tela de vestir da Crime Spree roguelite, com o personagem à esquerda e cada peça com setas à direita." width="100%">
+<img src="assets/crime-spree-screen.jpg" alt="Tela da Crime Spree antes do heist 5: duas perícias para escolher, o equipamento atual e três heists, cada um com um esquadrão de chefe diferente." width="100%">
 
 <sub>Tela do jogo. O mod fica em português quando o jogo está em português, e em inglês nos outros idiomas.</sub>
 
+## Acessórios sem estoque
+
+Se você tem a DLC, ou se o acessório é do jogo base, ele está sempre disponível e é pago em dinheiro. Sem estoque e sem moeda continental.
+
+Os heists comuns também trazem um contrato opcional que paga 20% a mais. Dá para desligar.
+
 ## Uma tela limpa
 
-A tela começa limpa, por cima do VanillaHUD Plus. Bônus, contadores, precisão e marcas voltam um por um no menu. A munição mostra o pente em cima e, embaixo, só o que sobra com você. Há também um modo leve para PCs fracos e um controle melhor.
+A tela começa limpa, por cima do VanillaHUD Plus. Bônus, contadores, precisão e marcas voltam um por um no menu. A munição mostra o pente em cima e, embaixo, só o que sobra com você. Há também um modo leve para PCs fracos e uma mira de controle refeita: responde rápido no centro, acelera aos poucos na borda, e a ajuda solta quando você empurra.
 
 ## Jogando com amigos
 

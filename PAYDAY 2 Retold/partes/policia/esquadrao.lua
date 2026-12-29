@@ -291,6 +291,7 @@ function M:tira_legenda() if self.leg and alive(self.leg) then self.leg:parent()
 -- esq = dono da frase; "central:turno" = a central falando do lider do turno
 function M:esq_fala(esq, qual)
 	local de = tostring(esq):match("^central:(%w+)$")
+	if tostring(qual):find("^caiu_") and Retold and Retold.seq and Retold.seq.fez then Retold.seq:fez("lider", de) end -- premio pelo lider: chega em todos os PCs junto com a fala
 	local E = self.ESQ[de or esq]
 	local txt = E and (de and CENTRAL[qual] or (self.FALAS_ESQ[esq] or {})[qual])
 	if not txt then return end
@@ -497,6 +498,15 @@ function M:esq_hora(gs, T, t)
 	if preso then self:conta("esq_piedade") return false end -- alguem preso: espera ele voltar
 	return math.random() < SORTE
 end
+-- HEIST DO CHEFE (Crime Spree, 1.7): o esquadrao que a pessoa escolheu no mapa vem com certeza, somado a policia de sempre. Vale tambem no heist 5, que e Overkill.
+-- Nao usa a sorte nem a piedade; so espera se alguem esta preso ou se o assalto ja esta acabando.
+local function seq() return Retold and Retold.seq and Retold.seq.chefe_agora and Retold.seq or nil end
+function M:esq_chefe() local s = seq() return s and s:chefe_agora() end
+function M:esq_hora_chefe(gs, T, t)
+	if gs._hunt_mode or gs._phalanx_spawn_group or t - (self.E.ini or t) < 75 then return false end
+	if T.phase == "sustain" and T.phase_end_t and T.phase_end_t - t < 40 then return false end
+	return not (managers.trade and managers.trade._criminals_to_respawn and #managers.trade._criminals_to_respawn > 0)
+end
 function M:esq_corpos(esq)
 	for _, g in ipairs(self.ESQ[esq].grupos) do for _, x in ipairs(g) do if not self:pool_seguro("c" .. x[1]) then return false end end end
 	return true
@@ -534,7 +544,8 @@ end
 function M:esq_comeca(gs, esq, n, t, volta)
 	local E, Q = self.E, self.ESQ[esq]
 	self:esq_categorias(gs)
-	local f = lim(1, (E.dps or DPS_MEIO) / DPS_MEIO, 1.6) * (E.vigor or 1) -- so aumenta: na Scarface, com 34 a 71 de dano por segundo, a conta antiga tirava ate 25% da vida deles
+	local s = seq()
+	local f = lim(1, (E.dps or DPS_MEIO) / DPS_MEIO, 1.6) * (E.vigor or 1) * (s and s:vigor(E.chefe == esq) or 1) -- so aumenta: na Scarface, com 34 a 71 de dano por segundo, a conta antiga tirava ate 25% da vida deles
 	E.vigor = nil
 	local modelo, gr, tot = Q.grupos, {}, 0
 	for i, g in ipairs(modelo) do
@@ -751,6 +762,7 @@ local function encerra(self, como, t)
 	E.sobra, E.fim_t = {}, t
 	for _, x in pairs(A.u) do if vivo(x.u) then E.sobra[#E.sobra + 1] = x.u end end
 	for _, g in ipairs(A.g) do g.iat_papeis = nil g.iat_esq = nil end -- quem ainda ia nascer vem como policial comum
+	if A.chefe and como ~= "lider" and como ~= "mortos" and seq() then seq():chefe_veio(false) end -- o assalto acabou e o lider escapou: ele volta
 	anota({ ev = "fim", esq = A.esq, como = como, dura = dura, mortos = A.mortos, tot = A.tot, quedas = A.quedas })
 	E.at = nil
 end
@@ -942,12 +954,14 @@ function M:esq_passo(gs, t)
 	if (fase == "build" or fase == "sustain") and not E.at and #(E.sobra or {}) == 0 and t >= (E.vez or 0) then
 		local forca = self.esq_forca -- so a bancada de testes usa
 		E.vez = t + PASSO
-		if forca or self:esq_hora(gs, T, t) then
-			local v = E.volta
-			local esq, notas = forca or v and "turno", nil
+		local chefe = not forca and self:esq_chefe() or nil
+		if forca or chefe and self:esq_hora_chefe(gs, T, t) or not chefe and self:esq_hora(gs, T, t) then -- enquanto o chefe nao veio, nenhum outro esquadrao entra na frente
+			local v = not chefe and E.volta or nil
+			local esq, notas = forca or chefe or v and "turno", nil
+			E.chefe = chefe
 			if not esq then esq, notas = self:esq_escolhe(gs, n, t) end
 			if notas then local q = {} for k in pairs(humanos(gs)) do q[#q + 1] = self:esq_jogador(k) end anota({ ev = "escolha", esq = esq, notas = notas, joga = q, area = E.area, dano = E.dano_min, mantem = E.mantem }) end
-			if esq and self:esq_corpos(esq) then E.volta = nil self:esq_comeca(gs, esq, n, t, forca and self.esq_forca_volta or v)
+			if esq and self:esq_corpos(esq) then E.volta = nil self:esq_comeca(gs, esq, n, t, forca and self.esq_forca_volta or v) if chefe then E.at.chefe = true seq():chefe_veio(true) end
 			elseif esq then self:conta("esq_sem_corpo") end
 		end
 	end

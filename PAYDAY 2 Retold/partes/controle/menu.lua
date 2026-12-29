@@ -3,14 +3,14 @@ local M, ID = ControlePro, "controle_pro_menu"
 local T = {
 	cp_titulo = "Controle Pro", cp_desc = "Mira de controle para Xbox e PlayStation. So muda algo se voce joga com controle.",
 	cp_ligado = "Ligar o Controle Pro", cp_ligado_d = "Desligado: a mira de controle original do jogo.",
-	cp_zona = "Zona morta (%)", cp_zona_d = "Quanto mexer antes de responder. Comece em 6. Se a mira andar sozinha, suba de 1 em 1.",
-	cp_curva = "Curva", cp_curva_d = "Linear: metade do analogico, metade da velocidade. Suave e Precisa deixam o centro mais fino.",
-	cp_c1 = "Linear", cp_c2 = "Suave", cp_c3 = "Precisa",
+	cp_zona = "Zona morta (%)", cp_zona_d = "Quanto mexer antes de responder. Comece em 5. Se a mira andar sozinha, suba de 1 em 1.",
+	cp_curva = "Curva", cp_curva_d = "Dinamica responde logo no comeco e acelera na borda. Linear e um para um. Precisa comeca devagar.",
+	cp_c1 = "Linear", cp_c2 = "Dinamica", cp_c3 = "Precisa",
 	cp_geral = "Velocidade (%)", cp_geral_d = "Sem mirar. Soma com a sensibilidade do proprio jogo.",
 	cp_mirando = "Velocidade mirando (%)", cp_mirando_d = "Com a mira levantada.",
 	cp_zoom = "Ajustar ao zoom", cp_zoom_d = "Com luneta, a mira anda a mesma distancia na tela, sem disparar.",
-	cp_giro = "Giro rapido na borda", cp_giro_d = "Analogico no limite para o lado: vira mais rapido, tambem na diagonal.",
-	cp_ajuda = "Ajuda de mira (%)", cp_ajuda_d = "Freia perto do inimigo e acompanha quem anda, so enquanto voce mexe. Nunca procura a cabeca. 0 desliga.",
+	cp_giro = "Giro rapido na borda", cp_giro_d = "Perto do limite para o lado, a virada acelera aos poucos, sem degrau.",
+	cp_ajuda = "Ajuda de mira (%)", cp_ajuda_d = "Freia de leve perto do inimigo e acompanha quem anda, so enquanto voce mexe. Empurrou forte, ela solta. 0 desliga.",
 	cp_botoes = "Nome dos botoes", cp_botoes_d = "Automatico reconhece o PlayStation direto. Pelo Steam Input ele aparece como Xbox: escolha PlayStation aqui.",
 	cp_b1 = "Automatico", cp_b2 = "Xbox", cp_b3 = "PlayStation"
 }

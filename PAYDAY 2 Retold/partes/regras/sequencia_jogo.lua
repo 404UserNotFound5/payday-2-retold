@@ -1,6 +1,6 @@
 -- Liga a sequencia roguelite (sequencia.lua) ao jogo. Cada bloco roda quando o script do jogo correspondente carrega.
 if not Retold then return end
-if not (Retold.seq and Retold.seq.pronta) then dofile(ModPath .. "sequencia.lua") Retold.seq.pronta = true end
+if not (Retold.seq and Retold.seq.pronta) then dofile(ModPath .. "sequencia.lua") dofile(ModPath .. "premios.lua") dofile(ModPath .. "extras.lua") Retold.seq.pronta = true end
 local S, R = Retold.seq, RequiredScript:lower()
 local function L2(pt, en) return Retold:L(pt, en) end
 local function novo(c, nome, f) local o = c[nome] c[nome] = function(self, ...) if S:ligada() then return f(self, o, ...) end return o(self, ...) end end
@@ -11,7 +11,7 @@ if R == "lib/tweak_data/crimespreetweakdata" and CrimeSpreeTweakData then
 		-- a build vem da sequencia, entao nao ha motivo para exigir nivel nem moeda
 		self.unlock_level, self.starting_levels, self.initial_cost, self.cost_per_level = 0, { 0 }, 0, 0
 		self.allow_highscore_continue = false
-		for _, l in ipairs(self.missions) do for _, m in ipairs(l) do m.add = 1 end end -- cada heist vale 1, e e isso que as telas do jogo mostram
+		for _, l in ipairs(self.missions) do for _, m in ipairs(l) do S.DURA[m.id] = m.add or 5 m.add = 1 end end -- cada heist vale 1, e e isso que as telas do jogo mostram
 		for _, x in ipairs(S.REF) do if x.icone then table.insert(self.modifiers.loud, { class = "RetoldMod_" .. x.k, icon = x.icone, id = x.id, data = {} }) end end
 	end)
 
@@ -21,7 +21,7 @@ elseif R == "lib/modifiers/basemodifier" and BaseModifier then
 
 elseif R == "lib/managers/crimespreemanager" and CrimeSpreeManager then
 	local C = CrimeSpreeManager
-	Hooks:Add("LocalizationManagerPostInit", "Retold_seq_textos", function(loc) Retold:pt(loc) local t = {} for _, x in ipairs(S.REF) do t["ret_mod_" .. x.k], t["ret_mod_" .. x.k .. "_d"] = S:t(x.t), S:t(x.t) .. ": " .. S:t(x.d) end t.cn_crime_spree_brief = L2("Sequência de Crimes roguelite. Você começa sem perícia e com arma pelada, e escolhe o que levar depois de cada heist vencido.\n\nCada heist aumenta o pote. A cada 10, dá para parar e levar tudo. Perdeu ou desistiu, leva metade. O seu inventário de sempre não muda.", "Roguelite Crime Spree. You start with no skills and a bare weapon, and pick what to take after every heist you clear.\n\nEach heist grows the pot. Every 10, you can stop and take it all. Lose or give up and you keep half. Your usual inventory never changes.") loc:add_localized_strings(t) end)
+	Hooks:Add("LocalizationManagerPostInit", "Retold_seq_textos", function(loc) Retold:pt(loc) local t = {} for _, x in ipairs(S.REF) do t["ret_mod_" .. x.k], t["ret_mod_" .. x.k .. "_d"] = S:t(x.t), S:t(x.t) .. ": " .. S:t(x.d) end t.cn_crime_spree_brief = L2("Sequência de Crimes roguelite. Você começa sem perícia e com arma pelada, e escolhe o que levar depois de cada heist vencido.\n\nCada heist aumenta o pote. A cada 10, dá para parar e levar tudo. Desistiu, leva 60%. Perdeu, 40%. O seu inventário de sempre não muda.", "Roguelite Crime Spree. You start with no skills and a bare weapon, and pick what to take after every heist you clear.\n\nEach heist grows the pot. Every 10, you can stop and take it all. Give up and you keep 60%. Lose and you keep 40%. Your usual inventory never changes.") loc:add_localized_strings(t) end)
 	Hooks:PostHook(C, "init", "Retold_seq_nasce", function(self) if S:ligada() then S:le_arquivo() if S.E or not self._global.ret_save then S:espelha_em(self) end end end)
 	-- o save guarda a Crime Spree normal como estava; a nossa fica no arquivo dela
 	novo(C, "load", function(self, o, data, v)
@@ -56,7 +56,7 @@ elseif R == "lib/managers/crimespreemanager" and CrimeSpreeManager then
 	-- dificuldade pelo heist que vem, e nao fixa
 	novo(C, "_setup_global_from_mission_id", function(self, o, id)
 		o(self, id)
-		if S:vale() and S.E and self:get_mission(id) then Global.game_settings.difficulty = S.DIF(S:heist_da_vez()) end
+		if S:vale() and S.E and self:get_mission(id) then Global.game_settings.difficulty = S:dif(S:heist_da_vez()) end
 	end)
 	novo(C, "on_mission_completed", function(self, o, id)
 		if not self:is_active() then return end
@@ -64,7 +64,17 @@ elseif R == "lib/managers/crimespreemanager" and CrimeSpreeManager then
 		managers.mission:clear_job_values()
 		self._mission_completion_gain, self._spree_add, self._catchup_bonus, self._winning_streak = 1, 1, 0, 0
 		self._global.current_mission, self._global._start_data, self._global.start_data = nil, self._global.start_data, nil
-		S:vence(id)
+		local x = {}
+		pcall(function()
+			local e = managers.statistics
+			local gi = managers.groupai:state()
+			x.assalto = not gi:whisper_mode()
+			local fim = managers.game_play_central:get_heist_timer()
+			if fim > 60 and S.entrou then x.parte = 1 - S.entrou / fim end
+			x.bolsas = managers.loot:get_secured_bonus_bags_amount()
+			x.mortes, x.cabeca, x.especiais = e:session_total_kills(), e:session_total_head_shots(), e:session_total_specials_kills()
+		end)
+		S:vence(id, x)
 		self:generate_new_mission_set()
 		MenuCallbackHandler:save_progress()
 		if Network:is_server() then MenuCallbackHandler:update_matchmake_attributes() end
@@ -93,8 +103,17 @@ elseif R == "lib/managers/crimespreemanager" and CrimeSpreeManager then
 		S:anuncia(true)
 		return o(self, ...)
 	end)
-	Hooks:PostHook(C, "on_left_lobby", "Retold_seq_saiu", function() Global.retold_seq_dono, Global.retold_seq_sala = nil, nil if S.E and S.E.jogando then S.E.jogando = nil S:guarda_arquivo() end if managers.blackmarket then managers.blackmarket:clean_weapon_equipped_cache() end end)
+	-- TRAVA (1.7): sair pelo menu no meio do heist nao contava como nada. O dono da sala perde; o convidado gasta o perdao de queda, e na segunda perde. Conexao caida nao conta
+	Hooks:PostHook(C, "on_left_lobby", "Retold_seq_saiu", function(self)
+		local dono, e = S:dono(), game_state_machine and game_state_machine:current_state_name()
+		if S.E and S.E.jogando then
+			S.E.jogando = nil
+			if e ~= "disconnected" and e ~= "server_left" then if dono then S:acaba("perdeu") else S:voltou_do_nada() end end
+			S:guarda_arquivo() S:espelha_em(self)
+		end
+		S.outros, Global.retold_seq_dono, Global.retold_seq_sala = {}, nil, nil if managers.blackmarket then managers.blackmarket:clean_weapon_equipped_cache() end end)
 	Hooks:Add("NetworkReceivedData", "Retold_seq_rede", function(quem, id, t)
+		if id == "retold_seq2" and S:ligada() then if S:ouve_extra(quem, t) and S.chegou_aviso then S:chegou_aviso() end return end
 		if id ~= "retold_seq" or quem ~= 1 or not S:ligada() or S:dono() then return end -- so vale o que vem do dono da sala
 		if not S:ouve(t) then return end
 		if S.chegou_aviso then S:chegou_aviso() end
@@ -103,6 +122,17 @@ elseif R == "lib/managers/crimespreemanager" and CrimeSpreeManager then
 elseif R == "lib/managers/playermanager" and PlayerManager then
 	-- cada carga de mapa comeca com as pericias do save; as da sequencia entram so quando a partida comeca
 	Hooks:PostHook(PlayerManager, "_setup", "Retold_seq_devolve", function() S:tira_poderes() end)
+	-- contratos: o que o jogador usou neste heist
+	Hooks:PostHook(PlayerManager, "on_throw_grenade", "Retold_seq_granada", function() S:fez("granada") end)
+	Hooks:PostHook(PlayerManager, "remove_equipment", "Retold_seq_equip", function() S:fez("equip") end)
+
+elseif R == "lib/managers/statisticsmanager" and StatisticsManager then
+	Hooks:PostHook(StatisticsManager, "shot_fired", "Retold_seq_tiro", function(_, d)
+		if not S.E or not S.E.jogando or S.E.hoje and S.E.hoje.primaria then return end
+		local u = d and d.weapon_unit
+		local b = u and alive(u) and u:base()
+		if b and b.selection_index and b:selection_index() == 2 and b._setup and b._setup.user_unit == managers.player:player_unit() then S:fez("primaria") end
+	end)
 
 elseif R == "lib/managers/upgradesmanager" and UpgradesManager then
 	-- o que o jogo der ou tirar de voce durante a sequencia (subir de nivel, por exemplo) vai para as pericias de verdade
@@ -123,7 +153,7 @@ elseif R == "lib/managers/upgradesmanager" and UpgradesManager then
 elseif R == "lib/states/ingamewaitingforplayers" and IngameWaitingForPlayersState then
 	-- 1.4: as pericias entram quando a partida e dada (tela preta), antes de o boneco nascer. So no at_exit ele ja tinha nascido com as quedas, a vida e o equipamento do inventario normal
 	Hooks:PreHook(IngameWaitingForPlayersState, "sync_start", "Retold_seq_veste_antes", function() if S:ligada() then S:veste_poderes() end end)
-	Hooks:PreHook(IngameWaitingForPlayersState, "at_exit", "Retold_seq_veste", function() if S:ligada() then S:veste_poderes() end end)
+	Hooks:PreHook(IngameWaitingForPlayersState, "at_exit", "Retold_seq_veste", function() S.entrou = managers.game_play_central and managers.game_play_central:get_heist_timer() or 0 if S:ligada() then S:veste_poderes() end end)
 
 elseif R == "lib/managers/blackmarketmanager" and BlackMarketManager then
 	local B = BlackMarketManager
@@ -166,4 +196,5 @@ elseif R == "lib/managers/menu/menumanagercrimespreecallbacks" and MenuCallbackH
 	novo(M, "show_crime_spree_start", function() return false end) -- o botao de comecar esta na tela de vestir
 	novo(M, "end_crime_spree", function() S:pergunta("desistir") end)
 	novo(M, "crime_spree_start_game", function(self, o) S:joga() end)
+	novo(M, "_restart_level_visible", function(self, o) return not S:vale() and o(self) end) -- TRAVA: recomecar o heist quando vai perder
 end
