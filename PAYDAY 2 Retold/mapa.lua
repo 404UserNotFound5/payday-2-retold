@@ -41,6 +41,7 @@ Retold.mapa = { -- script do jogo = que arquivos de cada parte rodam
 	["lib/managers/menu/menuinput"] = { controle = { "controle.lua" } },
 	["lib/managers/localizationmanager"] = { controle = { "controle.lua" }, regras = { "por_cima.lua" } },
 	["lib/units/cameras/fpcameraplayerbase"] = { controle = { "controle.lua" } },
+	["lib/managers/menu/walletguiobject"] = { regras = { "sequencia_jogo.lua" } },
 	["lib/units/weapons/newraycastweaponbase"] = { regras = { "poderes.lua" } },
 	["lib/managers/moneymanager"] = { regras = { "poderes.lua" } },
 	["lib/managers/blackmarketmanager"] = { regras = { "inventario.lua", "sequencia_jogo.lua" } },

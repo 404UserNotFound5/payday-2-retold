@@ -611,8 +611,8 @@ function T:fim(x0, w, H)
 	self:texto(self._p, extra .. ".", 18, MUDO, x0 + 20, y + 106, w - 40, 24)
 	local p = self:botao(x0 + 20, y + 150, w - 40, 56, function()
 		local m, pr = S:saca()
-		if WalletGuiObject then pcall(WalletGuiObject.refresh) end
-		MenuCallbackHandler:save_progress()
+		MenuCallbackHandler:save_progress() -- primeiro o save: o dinheiro e as cartas ja entraram
+		if WalletGuiObject and alive(Global.wallet_panel) then WalletGuiObject.refresh() end -- 1.7.1: vindo da Crime.Net a carteira ja morreu, e mexer nela derruba o motor (pcall nao segura)
 		S:novo()
 		S:espelha()
 		self._sinal = nil

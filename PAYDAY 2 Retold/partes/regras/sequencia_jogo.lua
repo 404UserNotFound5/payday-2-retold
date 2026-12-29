@@ -119,6 +119,14 @@ elseif R == "lib/managers/crimespreemanager" and CrimeSpreeManager then
 		if S.chegou_aviso then S:chegou_aviso() end
 	end)
 
+elseif R == "lib/managers/menu/walletguiobject" and WalletGuiObject and not WalletGuiObject.ret_viva then
+	-- As outras funcoes da carteira conferem se o painel esta vivo; estas duas, nao. O proprio jogo tambem as chama nos menus da Crime Spree
+	WalletGuiObject.ret_viva = true
+	for _, k in ipairs({ "refresh", "hide_wallet" }) do
+		local o = WalletGuiObject[k]
+		if o then WalletGuiObject[k] = function(...) if not alive(Global.wallet_panel) then Global.wallet_panel = nil return end return o(...) end end
+	end
+
 elseif R == "lib/managers/playermanager" and PlayerManager then
 	-- cada carga de mapa comeca com as pericias do save; as da sequencia entram so quando a partida comeca
 	Hooks:PostHook(PlayerManager, "_setup", "Retold_seq_devolve", function() S:tira_poderes() end)
