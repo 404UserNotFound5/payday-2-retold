@@ -117,7 +117,7 @@ Você começa sem perícia e com arma pelada. A cada heist vencido, escolhe o qu
 - **A loja é paga com o pote.** Perícia extra, ace, carta do baralho, mais acessórios ou um reforço da polícia a menos: ficar mais forte custa o que você levaria.
 - **Cada heist oferece um contrato opcional,** como vencer sem usar arremessável. Aposte 1 moeda e ganhe de 3 a 5.
 - **A cada 5 heists, um chefe.** Cada um dos três heists traz um esquadrão somado à polícia de sempre, e o que a sua arma venceria fácil nunca aparece. Derrube o líder e leve uma relíquia, um item que muda uma regra da sequência.
-- **Cada heist mostra o prêmio,** e os mais longos pagam melhor. Pote guardado rende juros.
+- **Todo heist dá moedas, mais um bônus que aparece no mapa,** como uma perícia em ace. Os mais longos dão bônus melhores. Pote guardado rende juros.
 - **Perícia e equipamento que se completam ganham um bônus com nome.** Kits de saída, pactos opcionais e contatos com propostas deixam cada sequência diferente.
 - **Líder de esquadrão e bolsa extra pagam moedas.** Cada heist vencido vale uma carta de loot, e a cada 10 vem um visual exclusivo que você ainda não tem ou mais 5 cartas.
 - **A moeda vale mais nos heists mais difíceis.** Também dá para pagar com a offshore e começar na frente, sem as recompensas dos heists pulados.

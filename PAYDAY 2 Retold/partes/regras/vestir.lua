@@ -16,7 +16,13 @@ if R == "lib/managers/menu/menuscenemanager" and MenuSceneManager then
 end
 
 if R ~= "lib/managers/menu/menucomponentmanager" or not MenuComponentManager then return end
-local AZUL, ESCURO, CLARO, AMAR, LAR, MUDO = Color(1, 0.30, 0.64, 1), Color(0.62, 0.02, 0.03, 0.055), Color(1, 0.937, 0.925, 0.894), Color(1, 1, 0.843, 0.416), Color(1, 1, 0.616, 0.361), Color(1, 0.62, 0.65, 0.70)
+-- VISUAL DO PROPRIO PAYDAY (1.8, pedido do usuario). Medido em CrimeSpreeButton, CrimeSpreeMissionButton e BoxGuiObject:
+-- acao e TEXTO em maiuscula, azul apagado (button_stage_3), que clareia no foco (button_stage_2) com um brilho de 20% atras; nada de bloco cheio.
+-- Caixa e preto a 40% com desfoque e cantos finos; escolhido ganha contorno inteiro. Amarelo e o de risco, vermelho e o de aviso.
+local AZUL, ESCURO, CLARO, AMAR, LAR, MUDO = Color(1, 0.30, 0.64, 1), Color(0.4, 0, 0, 0), Color(1, 0.99, 0.99, 0.99), Color(1, 1, 0.8, 0), Color(1, 1, 0.2, 0.2), Color(1, 0.57, 0.57, 0.57)
+local function tom(k) local c = tweak_data and tweak_data.screen_colors return c and c[k] or Color.white end
+local function maiuscula(t) return utf8 and utf8.to_upper and utf8.to_upper(t) or t end
+local function moldura(p, tipo, camada) if BoxGuiObject then return BoxGuiObject:new(p, { sides = { tipo, tipo, tipo, tipo }, layer = camada or 5 }) end end
 local T = class()
 S.Tela = T
 local function mapa_fonte(n) return tweak_data.menu["pd2_" .. n .. "_font"], tweak_data.menu["pd2_" .. n .. "_font_size"] end
@@ -74,9 +80,15 @@ end
 
 -- ---------- pecas de desenho ----------
 function T:texto(p, t, tam, cor, x, y, w, h, o)
-	local f = mapa_fonte(tam >= 28 and "large" or tam >= 20 and "medium" or "small")
 	o = o or {}
-	local a = p:text({ text = t, font = f, font_size = tam, color = cor or Color.white, x = x, y = y, w = w, h = h, layer = 3, align = o.align or "left", vertical = o.vertical or "center", wrap = o.wrap or false, word_wrap = o.wrap or false })
+	local bt = self._bt and self._bt[#self._bt]
+	bt = bt and p.key and bt.p.key and bt.p:key() == p:key() and bt or nil
+	local acao = bt and bt.acao
+	if acao then t, cor = maiuscula(t), bt.morto and tom("item_stage_2") or tom("button_stage_3")
+	elseif bt and bt.sel and (cor == Color.black or cor == nil) then cor = Color.white end
+	if tam >= 28 then t = maiuscula(t) end
+	local f = mapa_fonte(tam >= 25 and "large" or tam >= 20 and "medium" or "small")
+	local a = p:text({ text = t, font = f, font_size = tam, color = cor or Color.white, x = x, y = y, w = w, h = h, layer = 3, blend_mode = acao and "add" or nil, align = o.align or "left", vertical = o.vertical or "center", wrap = o.wrap or false, word_wrap = o.wrap or false })
 	-- cabe sempre: diminui ate caber
 	for _ = 1, 14 do
 		local _, _, tw, th = a:text_rect()
@@ -84,7 +96,16 @@ function T:texto(p, t, tam, cor, x, y, w, h, o)
 		tam = tam * 0.94
 		a:set_font_size(tam)
 	end
+	if acao then bt.letras[#bt.letras + 1] = a end
 	return a
+end
+-- a caixa do jogo: desfoque do fundo, preto a 40% e cantos finos
+function T:caixa(x, y, w, h)
+	local p = self._p:panel({ x = x, y = y, w = w, h = h, layer = 0 })
+	p:bitmap({ texture = "guis/textures/test_blur_df", render_template = "VertexColorTexturedBlur3D", w = w, h = h, layer = -1 })
+	p:rect({ color = Color.black, alpha = 0.4, layer = 0 })
+	moldura(p, 1, 1)
+	return p
 end
 function T:figura(p, tex, rect, x, y, w, h, cor)
 	if not tex or not DB:has(Idstring("texture"), Idstring(tex)) then return end
@@ -93,10 +114,12 @@ end
 function T:botao(x, y, w, h, faz, o)
 	o = o or {}
 	local p = self._p:panel({ x = x, y = y, w = w, h = h, layer = 2 })
-	local b = { p = p, faz = faz, morto = o.morto, cor = o.cor or ESCURO, forte = o.forte or Color(0.85, 0.10, 0.16, 0.26), som = o.som, id = o.id }
-	b.f = p:rect({ color = b.cor, layer = 0 })
-	if o.risca then p:rect({ color = o.risca, w = 4, layer = 1 }) end
-	if o.morto then p:set_alpha(0.42) end
+	local b = { p = p, faz = faz, morto = o.morto, som = o.som, id = o.id, letras = {}, acao = o.acao or o.cor == AZUL and not o.cartao, sel = o.cor == CLARO or o.cartao and o.cor == AZUL }
+	if not b.acao and not o.limpo then p:rect({ color = ESCURO, layer = 0 }) end
+	b.f = p:rect({ color = tom("button_stage_2"), alpha = 0.2, blend_mode = "add", layer = 1, visible = false })
+	if o.risca then p:rect({ color = o.risca, w = 2, layer = 2 }) end
+	if b.sel then moldura(p, 2, 6) end
+	if o.morto and not b.acao then p:set_alpha(0.42) end
 	b.n = #self._bt + 1
 	self._bt[b.n] = b
 	return p, b
@@ -233,12 +256,12 @@ end
 function T:item(id, x0, y, w, h, nome, desc, lado, o)
 	o.id = id
 	local p = self:botao(x0, y, w, h, o.faz or function() end, o)
-	self:texto(p, nome, 20, o.sel and Color.black or o.tinta or Color.white, 16, 5, w - 190, 24)
-	self:texto(p, desc, 16, o.sel and Color(1, 0.2, 0.2, 0.2) or Color(1, 0.81, 0.83, 0.86), 16, 28, w - (lado and lado ~= "" and 200 or 32), h - 32, { wrap = true, vertical = "top" })
-	if lado then self:texto(p, lado, 18, o.sel and Color(1, 0.45, 0.30, 0) or AMAR, w - 180, 0, 168, h, { align = "right" }) end
+	self:texto(p, nome, 20, o.tinta or Color.white, 16, 5, w - 190, 24)
+	self:texto(p, desc, 16, Color(1, 0.81, 0.83, 0.86), 16, 28, w - (lado and lado ~= "" and 200 or 32), h - 32, { wrap = true, vertical = "top" })
+	if lado then self:texto(p, lado, 18, AMAR, w - 180, 0, 168, h, { align = "right" }) end
 	return y + h + 5
 end
-function T:volta(x0, w, H, f) local p = self:botao(x0, H - 46, w, 40, f or function() self:abre_outra(nil) end, { id = "volta", cor = AZUL, forte = Color(1, 0.45, 0.75, 1) }) self:texto(p, L("Voltar para a build", "Back to the build"), 20, Color.black, 0, 0, w, 40, { align = "center" }) end
+function T:volta(x0, w, H, f) local p = self:botao(x0, H - 46, w, 40, f or function() self:abre_outra(nil) end, { id = "volta", cor = AZUL, forte = Color(1, 0.45, 0.75, 1) }) self:texto(p, L("Voltar para a build", "Back to the build"), 30, Color.black, 0, 0, w - 8, 40, { align = "right" }) end
 function T:t_kit(x0, w, H)
 	local E, y = S.E, 64
 	self:cabeca(x0, w, L("KIT DE SAÍDA", "STARTING KIT"), nil, L("Vale para a sequência inteira. Os trancados abrem vencendo heists seguidos.", "Lasts the whole run. Locked ones open by clearing heists in a row."))
@@ -295,7 +318,7 @@ function T:frente(x0, w, H)
 		y = y + 59
 	end
 	local p = self:botao(x0, H - 46, w, 40, function() self:abre_frente(false) end, { id = "volta", cor = AZUL, forte = Color(1, 0.45, 0.75, 1) })
-	self:texto(p, L("Voltar para a build", "Back to the build"), 20, Color.black, 0, 0, w, 40, { align = "center" })
+	self:texto(p, L("Voltar para a build", "Back to the build"), 30, Color.black, 0, 0, w - 8, 40, { align = "right" })
 end
 function T:abre_loja(v)
 	self:troca_tela("_loja", v or nil, "loja")
@@ -378,7 +401,7 @@ function T:refaz()
 	if not E then return end
 	if E.fim and (self._sala or self._loja or self._frente or self._outra) then self._sala, self._loja, self._frente, self._outra = nil, nil, nil, nil self:trava_voltar(nil) end -- a tela final nunca abre por baixo do painel da sala
 	if E.fim then self:menu_da_sala() self:fim(x0, w, H) self:devolve_foco(lugar) self:foco_inicial() return self:pinta() end
-	local b = self:botao(0, 0, 190, 34, function() self:abre_sala(not self._sala) end, { id = "sala" })
+	local b = self:botao(0, 0, 190, 34, function() self:abre_sala(not self._sala) end, { id = "sala", acao = true })
 	self:texto(b, self._sala and L("Voltar para a build", "Back to the build") or L("Sala e opções", "Lobby and options"), 18, Color.white, 6, 0, 178, 34, { align = "center" })
 	self:menu_da_sala()
 	if self._sala then self._foco = nil return self:pinta() end
@@ -423,11 +446,11 @@ function T:refaz()
 			if sel then p:rect({ color = Color(1, 0.05, 0.07, 0.11), x = 4, y = 16, w = 60, h = 60, layer = 1 }) end
 			local pr = S:preco(k.k, k.ace)
 			local nome = managers.localization:text(d.name_id) .. (k.ace and " (ace)" or "")
-			self:texto(p, nome, 19, sel and Color.black or Color.white, 68, 5, meio - 150, 22)
-			self:texto(p, S:t(S.RARO[pr]), 16, sel and Color(1, 0.45, 0.30, 0) or AMAR, meio - 80, 5, 74, 22, { align = "right" })
+			self:texto(p, nome, 19, Color.white, 68, 5, meio - 150, 22)
+			self:texto(p, S:t(S.RARO[pr]), 16, AMAR, meio - 80, 5, 74, 22, { align = "right" })
 			local cb = not k.ace and S:combo_de(k.k)
-			self:texto(p, S:descricao(k.k, k.ace), 16, sel and Color(1, 0.2, 0.2, 0.2) or Color(1, 0.81, 0.83, 0.86), 68, 27, meio - 76, cb and 44 or 62, { wrap = true, vertical = "top" })
-			if cb then self:texto(p, L("Completa: ", "Completes: ") .. S:t(cb.t), 15, sel and Color(1, 0.45, 0.30, 0) or AMAR, 68, 72, meio - 76, 18) end
+			self:texto(p, S:descricao(k.k, k.ace), 16, Color(1, 0.81, 0.83, 0.86), 68, 27, meio - 76, cb and 44 or 62, { wrap = true, vertical = "top" })
+			if cb then self:texto(p, L("Completa: ", "Completes: ") .. S:t(cb.t), 15, AMAR, 68, 72, meio - 76, 18) end
 		end
 		y = y + 98
 	end
@@ -437,15 +460,16 @@ function T:refaz()
 		for i, k in ipairs(E.pol) do
 			local d, sel = S:ref(k), E.polPos == i
 			local p = self:botao(x0 + (i - 1) * (meio + 6), y, meio, 74, function() E.polPos = i S:guarda_arquivo() self:refaz() end, { id = "pol" .. i, cor = sel and CLARO or nil, forte = sel and CLARO or nil, risca = LAR })
-			self:texto(p, S:t(d.t), 19, sel and Color.black or Color.white, 14, 5, meio - 100, 22)
-			self:texto(p, S:t(S.PESO[d.p]), 16, sel and Color(1, 0.6, 0.25, 0) or LAR, meio - 82, 5, 74, 22, { align = "right" })
-			self:texto(p, S:t(d.d), 16, sel and Color(1, 0.2, 0.2, 0.2) or Color(1, 0.81, 0.83, 0.86), 14, 27, meio - 22, 44, { wrap = true, vertical = "top" })
+			self:texto(p, S:t(d.t), 19, Color.white, 14, 5, meio - 100, 22)
+			self:texto(p, S:t(S.PESO[d.p]), 16, LAR, meio - 82, 5, 74, 22, { align = "right" })
+			self:texto(p, S:t(d.d), 16, Color(1, 0.81, 0.83, 0.86), 14, 27, meio - 22, 44, { wrap = true, vertical = "top" })
 		end
 		y = y + 80
 	end
 	-- pecas
 	local pe_h = 146 -- heists e botoes de baixo
 	local lh = math.min(66, math.floor((H - y - pe_h - (#E.B.sk > 0 and 40 or 0) - (#S:policia() > 0 and 20 or 0) - ((#(E.B.rel or {}) > 0 or #S:combos() > 0) and 20 or 0)) / 6) - 3)
+	self:caixa(x0, y - 2, w, (lh + 3) * #S.SLOT + 1)
 	for _, s in ipairs(S.SLOT) do
 		self:linha(s, x0, y, w, lh)
 		y = y + lh + 3
@@ -485,13 +509,14 @@ function T:linha(s, x0, y, w, h)
 	local op, v = E.O[s], S:atual(s)
 	local ab = op and #op > 1
 	local p = self._p:panel({ x = x0, y = y, w = w, h = h, layer = 1 })
-	local fundo = p:rect({ color = ESCURO, layer = 0 })
+	p:rect({ color = Color(0.25, 0, 0, 0), layer = 0 })
+	local fundo = p:rect({ color = tom("button_stage_2"), alpha = 0.2, blend_mode = "add", layer = 1, visible = false })
 	local nova = E.fase ~= "comeco" and ab and (E.pos[s] or 1) > 1
 	if not ab and E.fase ~= "comeco" then p:set_alpha(0.55) end
 	local seta = 34
 	if ab then
 		for _, d in ipairs({ -1, 1 }) do
-			local q, bt = self:botao(d < 0 and x0 or x0 + w - seta, y, seta, h, function() self:gira(s, d) end, { cor = Color(0, 0, 0, 0), forte = Color(0.9, 0.16, 0.30, 0.48), id = "slot_" .. s })
+			local q, bt = self:botao(d < 0 and x0 or x0 + w - seta, y, seta, h, function() self:gira(s, d) end, { acao = true, id = "slot_" .. s })
 			bt.slot, bt.lado, bt.fundo = s, d, fundo
 			self:texto(q, d < 0 and "<" or ">", 30, Color.white, 0, 0, seta, h, { align = "center" })
 		end
@@ -541,8 +566,8 @@ function T:pe(x0, y, w)
 	if E.pulo then
 		local ok = not (E.sk and not E.skPos or E.pol and not E.polPos)
 		self:texto(self._p, L("Escolha o que quiser levar deste round. Ele não rende pote nem cartas.", "Pick what you want from this round. It gives no pot or cards."), 17, MUDO, x0, y + 28, w, 40, { wrap = true })
-		local p = self:botao(x0, y + 94, w, 40, function() if S:segue() then self._sinal, self._foco, self._col = nil, nil, nil self:refaz() self:foca(self:primeiro()) end end, { id = "segue", morto = not ok, cor = ok and AZUL or nil, forte = ok and Color(1, 0.45, 0.75, 1) or nil })
-		self:texto(p, E.pulo == 1 and L("Próximo round (falta 1)", "Next round (1 left)") or L("Próximo round (faltam ", "Next round (") .. E.pulo .. L(")", " left)"), 20, ok and Color.black or Color.white, 0, 0, w, 40, { align = "center" })
+		local p = self:botao(x0, y + 94, w, 40, function() if S:segue() then self._sinal, self._foco, self._col = nil, nil, nil self:refaz() self:foca(self:primeiro()) end end, { id = "segue", acao = true, morto = not ok, cor = ok and AZUL or nil, forte = ok and Color(1, 0.45, 0.75, 1) or nil })
+		self:texto(p, E.pulo == 1 and L("Próximo round (falta 1)", "Next round (1 left)") or L("Próximo round (faltam ", "Next round (") .. E.pulo .. L(")", " left)"), 30, nil, 0, 0, w - 8, 40, { align = "right" })
 		return
 	end
 	y = y + 22
@@ -551,24 +576,28 @@ function T:pe(x0, y, w)
 	for i, id in ipairs(dono and E.prox or sala and sala.prox or {}) do
 		local m, nome = S:heist(id)
 		local sel = (dono and E.qual or sala and sala.qual) == i
-		local p, bt = self:botao(x0 + (i - 1) * (tw + 6), y, tw, 66, function() if dono then self:escolhe(i) end end, { id = "heist" .. i, morto = preso and dono or not dono and not sel, cor = sel and AZUL or nil, forte = sel and AZUL or nil })
+		local p, bt = self:botao(x0 + (i - 1) * (tw + 6), y, tw, 66, function() if dono then self:escolhe(i) end end, { id = "heist" .. i, morto = preso and dono or not dono and not sel, cartao = true, cor = sel and AZUL or nil })
 		bt.heist = true
 		if m then
 			local tex, r = tweak_data.hud_icons:get_icon_data(m.icon)
 			local b = self:figura(p, tex, r, 0, 0, tw, 66, Color(sel and 0.9 or 0.5, 1, 1, 1))
 			if b then b:set_blend_mode("add") b:set_layer(1) end
 		end
-		p:rect({ color = sel and AZUL or Color(0.8, 0.02, 0.03, 0.05), y = 42, h = 24, layer = 2 })
+		p:bitmap({ texture = "guis/dlcs/chill/textures/pd2/rooms/safehouse_room_preview_effect", wrap_mode = "wrap", texture_rect = { 0, 0, 512, 512 }, w = tw, h = 66, layer = 1 }) -- as linhas de TV dos cartoes do jogo
+		p:rect({ color = sel and tom("button_stage_3") or Color(0.05, 0.05, 0.05), y = 42, h = 24, layer = 2 })
 		local ch = S:tem_chefe(S:heist_da_vez()) and S:chefes()[i]
 		local pr = ch and S:t(S.CHEFE_NOME[ch]) or S:premio_nome(i)
+		local vale = S:heist_da_vez() -- o heist n vale n moedas, sempre
+		if pr then pr = vale .. (vale == 1 and L(" moeda + ", " coin + ") or L(" moedas + ", " coins + ")) .. pr end
 		if pr then p:rect({ color = Color(0.7, 0.02, 0.03, 0.05), y = 0, h = 20, layer = 2 }) self:texto(p, pr, 16, ch and S.CHEFE_COR[ch] or AMAR, 4, 1, tw - 8, 18, { align = "center" }) end
-		self:texto(p, nome .. (S.SO_SILENCIO[id] and L(" (em silêncio)", " (stealth)") or ""), 17, sel and Color.black or Color.white, 4, 43, tw - 8, 22, { align = "center" })
+		self:texto(p, nome .. (S.SO_SILENCIO[id] and L(" (em silêncio)", " (stealth)") or ""), 17, Color.white, 4, 43, tw - 8, 22, { align = "center" })
 	end
 	y = y + 72
 	local bh, bx = 40, x0
 	local function b(txt, larg, faz, o)
+		o = o or {} o.acao = true
 		local p = self:botao(bx, y, larg, bh, faz, o)
-		self:texto(p, txt, 18, o and o.letra or Color.white, 6, 0, larg - 12, bh, { align = "center" })
+		self:texto(p, txt, o.id == "comecar" and 30 or 20, o and o.letra or Color.white, 6, 0, larg - 12, bh, { align = "center" })
 		bx = bx + larg + 6
 	end
 	local pronto = not falta
@@ -584,7 +613,7 @@ function T:pe(x0, y, w)
 		b(L("Kit: ", "Kit: ") .. (kt or "?"), resto, function() self:abre_outra("kit") end, { letra = AMAR, id = "kit" })
 		b(#(E.pac or {}) > 0 and L("Pacto: ", "Pact: ") .. #E.pac or L("Pacto", "Pact"), resto, function() self:abre_outra("pacto") end, { letra = AMAR, id = "pacto" })
 	end
-	if not loja then b(L("Começar na frente", "Head start"), resto, function() self:abre_frente(true) end, { letra = AMAR, id = "frente" }) end
+	if not loja then b(L("Avançar", "Head start"), resto, function() self:abre_frente(true) end, { letra = AMAR, id = "frente" }) end
 	b(L("Pausar", "Pause"), resto, function() S:pergunta("pausar") end, { id = "pausar" })
 	b(L("Desistir", "Give up"), resto, function() S:pergunta("desistir") end, { id = "desistir" })
 	if dono then b(L("COMEÇAR", "START"), 150, function() S:joga() end, { id = "comecar", morto = not pronto, cor = pronto and AZUL or nil, forte = pronto and Color(1, 0.45, 0.75, 1) or nil, letra = pronto and Color.black or nil }) end
@@ -600,7 +629,7 @@ function T:fim(x0, w, H)
 	local E, f = S.E, S.E.fim
 	local t = f.como == "parou" and L("VOCÊ PAROU NO HEIST ", "YOU STOPPED AT HEIST ") .. E.h or f.como == "desistiu" and L("DESISTIU NO HEIST ", "GAVE UP AT HEIST ") .. E.h or L("PERDEU NO HEIST ", "LOST ON HEIST ") .. (E.h + 1)
 	local y = H * 0.28
-	self._p:rect({ color = ESCURO, x = x0, y = y - 14, w = w, h = 250, layer = 1 })
+	self:caixa(x0, y - 14, w, 250)
 	self:texto(self._p, t, 34, CLARO, x0 + 20, y, w - 40, 40)
 	self:texto(self._p, f.como == "parou" and L("Pote inteiro: ", "Whole pot: ") .. f.m .. L(" moedas.", " coins.") or math.floor(100 * f.m / math.max(1, E.pote) + 0.5) .. L("% do pote: ", "% of the pot: ") .. f.m .. L(" moedas.", " coins."), 22, AMAR, x0 + 20, y + 48, w - 40, 28)
 	if not f.din then f.din, f.exp = S:valor(E, f.m) end
@@ -620,7 +649,7 @@ function T:fim(x0, w, H)
 		local txt = pr and S:conta_premio(pr)
 		if txt then S:recado(txt) end
 	end, { id = "sacar", cor = AZUL, forte = Color(1, 0.45, 0.75, 1) })
-	self:texto(p, (f.m > 0 or (E.cards or 0) > 0) and L("Sacar e começar outra", "Cash out and start another") or L("Começar outra", "Start another"), 24, Color.black, 0, 0, w - 40, 56, { align = "center" })
+	self:texto(p, (f.m > 0 or (E.cards or 0) > 0) and L("Sacar e começar outra", "Cash out and start another") or L("Começar outra", "Start another"), 34, Color.black, 0, 0, w - 48, 56, { align = "right" })
 end
 
 -- ---------- mouse, teclado e controle ----------
@@ -628,8 +657,10 @@ function T:pinta()
 	local a = self._foco and self._bt[self._foco]
 	for i, b in ipairs(self._bt) do
 		local s = a and a.slot and a.slot == b.slot -- a linha de equipamento acende inteira
-		b.f:set_color((self._foco == i or s) and not b.morto and b.forte or b.cor)
-		if b.fundo then b.fundo:set_color(s and Color(0.85, 0.10, 0.16, 0.26) or ESCURO) end
+		local ac = (self._foco == i or s) and not b.morto
+		b.f:set_visible(ac and not (b.slot and b.fundo) and true or false)
+		for _, t in ipairs(b.letras) do t:set_color(b.morto and tom("item_stage_2") or ac and tom("button_stage_2") or tom("button_stage_3")) end
+		if b.fundo then b.fundo:set_visible(s and true or false) end
 	end
 end
 function T:foca(i)
@@ -748,7 +779,56 @@ function C:create_crime_spree_missions_gui(node, ...)
 	self._crime_spree_missions = self._crime_spree_missions or T:new(self._ws, self._fullscreen_ws, node)
 	self:register_component("crime_spree_missions", self._crime_spree_missions)
 end
-for _, k in ipairs({ "create_crime_spree_details_gui", "create_crime_spree_mission_end_gui", "refresh_crime_spree_details_gui" }) do
+-- FIM DO HEIST (1.7.2): na Crime Spree o jogo tira o "continuar" dele, porque conta com o painel que o Retold esconde. Sem isto a pessoa ficava presa na tela de vitoria.
+local F = class()
+S.Fim = F
+for _, k in ipairs({ "texto", "botao", "pinta", "foca", "aperta", "pelo_id", "mouse_em", "mouse_moved", "mouse_pressed" }) do F[k] = T[k] end
+function F:init(ws)
+	self._ws, self._desde = ws, Application:time()
+	S.tela_fim = self
+	self:refaz()
+end
+function F:close() if alive(self._p) then self._ws:panel():remove(self._p) end if S.tela_fim == self then S.tela_fim = nil end end
+function F:refaz()
+	local raiz, E = self._ws:panel(), S.E
+	if alive(self._p) then raiz:remove(self._p) end
+	self._p, self._bt = raiz:panel({ layer = raiz:layer() + 60 }), {}
+	if not E then return end
+	local W, H = raiz:w(), raiz:h()
+	local w = 360
+	local g = E.ganhou
+	local t = E.fim and L("A sequência acabou no heist ", "The run ended on heist ") .. (E.h + 1)
+		or g and L("Heist ", "Heist ") .. E.h .. L(" vencido. Pote: ", " cleared. Pot: ") .. E.pote .. (E.pote == 1 and L(" moeda", " coin") or L(" moedas", " coins")) or ""
+	self:texto(self._p, t, 22, AMAR, W - w * 2, H - 118, w * 2, 28, { align = "right" })
+	if g and g.premio and not E.fim then self:texto(self._p, L("Bônus: ", "Bonus: ") .. g.premio, 18, Color.white, W - w * 2, H - 92, w * 2, 24, { align = "right" }) end
+	if not S:dono() then self:texto(self._p, L("Esperando o dono da sala", "Waiting for the host"), 22, MUDO, W - w * 2, H - 60, w * 2, 56, { align = "right" }) return end
+	local p = self:botao(W - w, H - 60, w, 56, function() self:segue() end, { id = "seguir", cor = AZUL, forte = Color(1, 0.45, 0.75, 1) })
+	self:texto(p, E.fim and L("Ver resultado", "See results") or L("Próximo heist", "Next heist"), 40, Color.black, 0, 0, w - 4, 56, { align = "right" })
+	self._foco = 1
+	self:pinta()
+end
+-- como em COMECAR: trocar de mapa fecha os menus na hora, entao so no quadro seguinte
+function F:segue()
+	if self._foi or not S:dono() then return end
+	self._foi = true
+	DelayedCalls:Add("Retold_seq_volta", 0, function() if managers.network:session() then MenuCallbackHandler:load_start_menu_lobby() end end)
+end
+function F:confirm_pressed() if Application:time() - self._desde < 1 then return true end local i = self:pelo_id("seguir") if i then self:aperta(i) end return true end -- 1 s: o aperto do fim do heist nao pula a tela
+function F:update() end
+local fim_o = C.create_crime_spree_mission_end_gui
+function C:create_crime_spree_mission_end_gui(node, ...)
+	if not node or not S:vale() then return fim_o(self, node, ...) end
+	if not no_fim() then return end
+	self._crime_spree_mission_end = self._crime_spree_mission_end or F:new(self._ws)
+	self:register_component("crime_spree_mission_end", self._crime_spree_mission_end, -1)
+end
+-- Enter e A chegam primeiro nas abas do jogo, que levariam para a tela de cartas do heist comum
+if StageEndScreenGui and not StageEndScreenGui.ret_fim then
+	StageEndScreenGui.ret_fim = true
+	local cp = StageEndScreenGui.confirm_pressed
+	function StageEndScreenGui:confirm_pressed(...) if S.tela_fim and S:vale() then return S.tela_fim:confirm_pressed() end return cp(self, ...) end
+end
+for _, k in ipairs({ "create_crime_spree_details_gui", "refresh_crime_spree_details_gui" }) do
 	local f = C[k]
 	C[k] = function(self, ...)
 		local m = managers.menu:active_menu()

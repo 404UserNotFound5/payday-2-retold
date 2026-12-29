@@ -263,7 +263,7 @@ function T:refaz()
 		end
 	end
 	local y = H - 58
-	local function b(txt, x, w, f, o) local p = self:botao(x, y, w, 46, f, o) self:texto(p, txt, 22, o and o.letra or Color.white, 6, 0, w - 12, 46, { align = "center" }) end
+	local function b(txt, x, w, f, o) o = o or {} o.acao = true local p = self:botao(x, y, w, 46, f, o) self:texto(p, txt, 22, o and o.letra or Color.white, 6, 0, w - 12, 46, { align = "center" }) end
 	b(L("< Anterior", "< Back"), 0, 150, function() self:muda(-1) end, { morto = self.n == 1, id = "anterior" })
 	if g.e and not (managers.network and managers.network:session()) then b(L("Treinar contra eles", "Practice against them"), 366, 250, function() self:treina(g.e) end, { letra = cor, id = "treinar" }) end
 	local fim = self.n == #self.pg

@@ -117,7 +117,7 @@ You start with no skills and a bare weapon. After every heist you pick what to t
 - **The shop is paid with the pot.** An extra skill, an ace, a deck card, more attachments or one less police upgrade: getting stronger costs what you would take home.
 - **Each heist offers an optional contract,** such as winning without throwables. Stake 1 coin, win 3 to 5.
 - **Every 5 heists, a boss.** Each of the three heists comes with a squad on top of its regular police, and the one your gun would beat easily is never offered. Take down its leader for a relic, an item that changes one rule of the run.
-- **Each heist shows its prize,** and longer heists pay better. A saved pot earns interest.
+- **Every heist pays coins, plus a bonus shown on the map,** such as an aced skill. Longer heists give better bonuses. A saved pot earns interest.
 - **A skill and gear that fit together earn a named bonus.** Starting kits, optional pacts and contacts with a deal make each run different.
 - **Squad leaders and extra bags pay coins.** Every cleared heist is a loot card, and every 10 bring an exclusive cosmetic you don't have yet or 5 more cards.
 - **Coins are worth more on harder heists.** You can also pay from your offshore to start further ahead, without the rewards of the heists you skip.

@@ -98,12 +98,13 @@ function S:vigor(chefe) -- vida do esquadrao na Crime Spree
 	return v
 end
 
+-- 1.7.2 (pedido do usuario): todo heist da moedas; o premio e um BONUS por cima, nunca moeda no lugar dele
 -- ---------- PREMIO NO MAPA: os 3 heists sao postos em ordem pelo tamanho de verdade, e o maior paga melhor ----------
 S.DURA = {} -- id -> quanto o proprio jogo achava que o heist valia (preenchido em sequencia_jogo.lua)
 S.PREMIO = {
-	{ k = "moeda2", n = 1, m = 2, t = { "+2 moedas", "+2 coins" } }, { k = "loot", n = 1, t = { "carta de loot", "loot card" } }, { k = "sorteio", n = 1, t = { "sorteio grátis", "free reroll" } },
-	{ k = "moeda4", n = 2, m = 4, t = { "+4 moedas", "+4 coins" } }, { k = "carta", n = 2, t = { "carta do baralho", "deck card" } }, { k = "pecas", n = 2, t = { "2 acessórios", "2 attachments" } },
-	{ k = "moeda6", n = 3, m = 6, t = { "+6 moedas", "+6 coins" } }, { k = "pericia", n = 3, t = { "perícia extra", "extra skill" } }, { k = "ace", n = 3, t = { "perícia em ace", "aced skill" } }, { k = "vale", n = 3, t = { "compra grátis", "free purchase" } }
+	{ k = "loot", n = 1, t = { "carta de loot", "loot card" } }, { k = "sorteio", n = 1, t = { "sorteio grátis", "free reroll" } },
+	{ k = "carta", n = 2, t = { "carta do baralho", "deck card" } }, { k = "pecas", n = 2, t = { "2 acessórios", "2 attachments" } }, { k = "vale", n = 2, t = { "compra grátis", "free purchase" } },
+	{ k = "pericia", n = 3, t = { "perícia extra", "extra skill" } }, { k = "ace", n = 3, t = { "perícia em ace", "aced skill" } }
 }
 function S:tamanho(id) return self.SO_SILENCIO[id] and 0 or self.DURA[id] or 5 end -- TRAVA: heist curto (ou so de silencio) nunca leva o premio grande
 function S:sorteia_premios()
@@ -113,7 +114,7 @@ function S:sorteia_premios()
 	E.prem = {}
 	for n, x in ipairs(o) do
 		local l = {}
-		for _, p in ipairs(self.PREMIO) do if p.n == n then l[#l + 1] = p.k end end
+		for _, p in ipairs(self.PREMIO) do if p.n == n and (p.k ~= "ace" or #self:abertas() > 0) then l[#l + 1] = p.k end end
 		E.prem[x.i] = l[rnd(#l)]
 	end
 end
@@ -129,10 +130,10 @@ function S:da_premio(k)
 	if p.k == "loot" then E.loot = (E.loot or 0) + 1
 	elseif p.k == "sorteio" then E.gratis = 1
 	elseif p.k == "vale" then E.vale = 1 -- TRAVA: vale nao acumula
-	elseif not p.m and self.SERVE[p.k == "pecas" and "arma" or p.k](self) then
+	elseif self.SERVE[p.k == "pecas" and "arma" or p.k](self) then
 		local _, id = nil, self.FAZ[p.k == "pecas" and "arma" or p.k](self)
-		return self:t(p.t) .. (type(id) == "string" and tweak_data.skilltree.skills[id] and ": " .. managers.localization:text(tweak_data.skilltree.skills[id].name_id) or "")
-	else self:ganha(p.m or p.n * 2, E.h) return "+" .. (p.m or p.n * 2) .. L(" moedas", " coins") end -- nao serviria para nada: vira moeda
+		return self:t(p.t) .. (type(id) == "string" and tweak_data.skilltree.skills[id] and ": " .. tostring(self:sk_nome(id)) or "")
+	else self:ganha(p.n * 2, E.h) return "+" .. p.n * 2 .. L(" moedas", " coins") end -- nao serviria para nada: vira moeda
 	return self:t(p.t)
 end
 
