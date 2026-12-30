@@ -7,10 +7,10 @@ local function tem(l, v) for _, x in ipairs(l or {}) do if x == v then return tr
 local function copia(t) if type(t) ~= "table" then return t end local r = {} for k, v in pairs(t) do r[k] = copia(v) end return r end
 local function acha(l, k) for _, x in ipairs(l) do if x.k == k then return x end end end
 function S:rel(k) return self.E and tem(self.E.B.rel, k) or false end
-function S:pac(k) -- pacto que vale neste heist. Os da policia sao do dono da sala; o do baralho e de cada um
-	local d = self:da_sala()
-	if d and k ~= "magro" then return tem(d.pac, k) end
-	return self.E and tem(self.E.pac, k) or false
+function S:pac(k) -- pacto que vale neste heist: o grau, ou false. Os da policia e dos bots sao do dono da sala; os outros, de cada um
+	local d, x, n = self:da_sala(), acha(self.PACTO, k), 0
+	for _, y in ipairs(d and not (x and x.meu) and (d.pac or {}) or self.E and self.E.pac or {}) do if y == k then n = n + 1 end end
+	return n > 0 and n or false
 end
 
 -- ---------- dificuldade ----------
@@ -18,7 +18,7 @@ S.ESCADA = { "overkill", "overkill_145", "easy_wish", "overkill_290" }
 function S:dif(h)
 	local b, i = self.DIF(h), 1
 	for j, d in ipairs(self.ESCADA) do if d == b then i = j end end
-	if h < 10 and self:pac("pressa") then i = math.min(4, i + 1) end
+	if h < 10 and self:pac("pressa") then i = math.min(4, i + self:pac("pressa")) end
 	return self.ESCADA[i]
 end
 
@@ -32,6 +32,7 @@ function S:ia_ligada() -- em sala publica a IA fica desligada: sem ela nao ha ch
 	local g = Global.game_settings or {}
 	return g.single_player or g.permission ~= "public" or c.publico and true or false
 end
+function S:folga() local h = self.E and self:vale() and self:heist_da_vez() or 0 return h < 7 and 1 or h < 10 and 0.9 or h < 15 and 0.8 or 0.7 end -- do heist 7 em diante os esquadroes vem mais vezes, sempre um de cada vez
 function S:tem_chefe(h)
 	local d, E = self:da_sala(), self.E
 	if d then return h == (d.h or 0) + 1 and d.chefe and #d.chefe > 0 or false end
@@ -88,13 +89,17 @@ function S:chefe_agora()
 	local E = self.E
 	if not E or not E.jogando or E.fim or not self:vale() or not self:dono() then return end
 	E.hoje = E.hoje or {}
-	return not E.hoje.chefe_veio and not E.hoje.chefe_caiu and self:chefe_deste() or nil
+	if E.hoje.chefe_veio then return end
+	if not E.hoje.chefe_caiu then return self:chefe_deste() or nil end
+	return E.hoje.segundo and not E.hoje.segundo_caiu and self:chefe2() or nil -- regra do heist 15
 end
 function S:chefe_veio(sim) local h = self.E and self.E.hoje if h then h.chefe_veio = sim or nil if not sim then h.chefe_voltas = (h.chefe_voltas or 0) + 1 if h.chefe_voltas > 2 then h.chefe_veio = true end end end end -- o assalto acabou antes do lider cair: ele volta, ate duas vezes
 function S:vigor(chefe) -- vida do esquadrao na Crime Spree
 	if not self.E or not self:vale() then return 1 end
 	local v = self:rel("cacador") and 1.1 or 1
-	if chefe then local h = self:heist_da_vez() v = v * (h < 10 and 0.65 or h < 15 and 1 or h < 25 and 1.15 or 1.3) * (self:pac("chefao") and 1.3 or 1) end
+	local h = self:heist_da_vez()
+	if not chefe then return v * (h < 13 and 1 or h < 19 and 1.1 or 1.2) end -- 1.10, "mais dificil no fim" (usuario, 30/12/2026): do 13 em diante todo esquadrao aguenta mais
+	if chefe then v = v * (h < 10 and 0.65 or h < 15 and 1 or h < 20 and 1.2 or h < 25 and 1.3 or 1.4) * (self:pac("chefao") and 1.3 or 1) * (self:regra("revanche") and 1.2 or 1) end
 	return v
 end
 
@@ -114,7 +119,7 @@ function S:sorteia_premios()
 	E.prem = {}
 	for n, x in ipairs(o) do
 		local l = {}
-		for _, p in ipairs(self.PREMIO) do if p.n == n and (p.k ~= "ace" or #self:abertas() > 0) then l[#l + 1] = p.k end end
+		for _, p in ipairs(self.PREMIO) do if p.n == n and (p.k ~= "ace" or #self:abertas() > 0) and (p.k ~= "vale" or not self:regra("vazia")) then l[#l + 1] = p.k end end
 		E.prem[x.i] = l[rnd(#l)]
 	end
 end
@@ -144,15 +149,52 @@ S.COMBO = { -- a = condicao da build; sk = qualquer uma destas pericias. O efeit
 	{ k = "fecha", a = arma_e({ shotgun = true }), sk = { "overkill", "close_by", "underdog", "shotgun_cqb", "far_away" }, t = { "Fecha-caixão", "Nail in the Coffin" }, d = { "Escopeta: matar a menos de 8 m põe 1 cartucho da reserva na arma.", "Shotgun: kills within 8 m load 1 shell from your reserve." } },
 	{ k = "divida", a = arma_e({ snp = true }), sk = { "hitman", "rifleman", "sharpshooter", "speedy_reload", "single_shot_ammo_return" }, t = { "Dívida paga", "Debt Paid" }, d = { "Precisão: matar com tiro na cabeça recarrega 35% mais rápido por 5 s.", "Sniper: headshot kills reload 35% faster for 5 s." } },
 	{ k = "chumbo", a = arma_e({ lmg = true, minigun = true }), sk = { "fast_fire", "shock_and_awe", "body_expertise", "steady_grip", "heavy_impact" }, t = { "Chuva de chumbo", "Lead Rain" }, d = { "Metralhadora: cada abate põe 4 balas da reserva no pente.", "LMG: every kill loads 4 rounds from your reserve." } },
-	{ k = "rajada", a = arma_e({ assault_rifle = true }), sk = { "rifleman", "speedy_reload", "fast_fire", "shock_and_awe", "sharpshooter", "heavy_impact" }, t = { "Três de uma vez", "Three at Once" }, d = { "Fuzil: 3 abates em 5 s dão 10% de dano por 5 s.", "Rifle: 3 kills in 5 s give 10% damage for 5 s." } },
-	{ k = "danca", a = arma_e({ smg = true }), sk = { "sprinter", "awareness", "dance_instructor", "moving_target", "optic_illusions", "shock_and_awe" }, t = { "Pista de dança", "Dance Floor" }, d = { "Submetralhadora: matar deixa você 8% mais rápido por 4 s.", "SMG: kills make you 8% faster for 4 s." } },
+	{ k = "rajada", a = arma_e({ assault_rifle = true }), sk = { "rifleman", "speedy_reload", "fast_fire", "shock_and_awe", "sharpshooter", "heavy_impact" }, t = { "Três de uma vez", "Three at Once" }, d = { "Fuzil: 3 abates em 6 s dão 10% de dano por 5 s.", "Rifle: 3 kills in 6 s give 10% damage for 5 s." } },
+	{ k = "danca", a = arma_e({ smg = true }), sk = { "sprinter", "awareness", "dance_instructor", "optic_illusions", "shock_and_awe" }, t = { "Pista de dança", "Dance Floor" }, d = { "Submetralhadora: matar deixa você 8% mais rápido por 4 s.", "SMG: kills make you 8% faster for 4 s." } },
 	{ k = "pistola", a = arma_e({ pistol = true }), sk = { "expert_handling", "trigger_happy", "gun_fighter", "akimbo", "equilibrium" }, t = { "Mão esquerda", "Left Hand" }, d = { "Pistola: cada abate põe 2 balas da reserva na sua outra arma.", "Pistol: every kill loads 2 reserve rounds into your other weapon." } },
-	{ k = "parede", a = peca_e("colete", { level_5 = true, level_6 = true, level_7 = true }), sk = { "iron_man", "show_of_force", "juggernaut", "transporter", "tough_guy", "shades" }, t = { "Parede", "Brick Wall" }, d = { "Colete pesado: com o colete de pé, você leva 8% menos dano.", "Heavy vest: take 8% less damage while your armor is up." } },
-	{ k = "plantao", a = peca_e("equip", { doctor_bag = true, first_aid_kit = true }), sk = { "tea_time", "tea_cookies", "medic_2x", "combat_medic", "up_you_go", "inspire", "messiah" }, t = { "Plantão", "On Call" }, d = { "Bolsa ou kit médico: abaixo da metade da vida, cada abate cura 1%.", "Medic gear: below half health, every kill heals 1%." } }
+	{ k = "parede", a = peca_e("colete", { level_5 = true, level_6 = true, level_7 = true }), sk = { "iron_man", "show_of_force", "juggernaut", "oppressor", "pack_mule", "prison_wife" }, t = { "Parede", "Brick Wall" }, d = { "Colete pesado: com o colete de pé, você leva 8% menos dano.", "Heavy vest: take 8% less damage while your armor is up." } },
+	{ k = "plantao", a = peca_e("equip", { doctor_bag = true, first_aid_kit = true }), sk = { "tea_time", "tea_cookies", "medic_2x", "combat_medic", "up_you_go", "inspire", "messiah" }, t = { "Plantão", "On Call" }, d = { "Bolsa ou kit médico: abaixo da metade da vida, cada abate cura 2%.", "Medic gear: below half health, every kill heals 2%." } },
+	-- 1.9
+	{ k = "lamina", a = function(s) local m = s:atual("melee") return m and s:tipo_melee(m) == "dano" or false end, sk = { "martial_arts", "steroids", "bloodthirst", "wolverine", "drop_soap" }, t = { "Conversa de perto", "Close Talk" }, d = { "Arma branca de dano: matar com ela devolve 20% do colete.", "Damage melee: melee kills give back 20% of your armor." } },
+	{ k = "curto", a = function(s) local m = s:atual("melee") return m and s:tipo_melee(m) == "util" or false end, sk = { "martial_arts", "steroids", "bloodthirst", "drop_soap", "insulation" }, t = { "Curto-circuito", "Short Circuit" }, d = { "Arma branca de utilidade: acertar com ela dá 15% de dano nas armas por 5 s.", "Utility melee: hitting with it gives your guns 15% damage for 5 s." } },
+	{ k = "volta", a = function(s) return s:lamina_de_arremesso(s:atual("granada")) end, sk = { "sharpshooter", "steady_grip", "scavenging", "hitman", "steroids" }, t = { "Mão que volta", "Return to Sender" }, d = { "Lâmina de arremesso: matar na cabeça devolve a lâmina.", "Throwing blades: headshot kills give the blade back." } }, -- TRAVA: devolve so a que foi gasta, uma a cada 1,5 s
+	{ k = "estouro", a = function(s) return s.EXPLODE[s:atual("granada") or ""] or false end, sk = { "combat_engineering", "more_fire_power", "fire_trap", "hardware_expert", "oppressor" }, t = { "Bom de estouro", "Good With Bangs" }, d = { "Granada de dano: mortes por explosão contam em dobro na recarga dela.", "Damage grenades: explosion kills count twice toward the refill." } },
+	{ k = "duas", a = arma_e({ akimbo = true }), sk = { "akimbo", "equilibrium", "running_from_death", "dance_instructor", "expert_handling" }, t = { "Mãos cheias", "Hands Full" }, d = { "Arma dupla: cada abate faz recarregar 20% mais rápido por 5 s.", "Akimbo: every kill makes you reload 20% faster for 5 s." } },
+	{ k = "esquiva", a = function(s) return s:deck_esquiva(s:atual("deck")) end, sk = { "sprinter", "optic_illusions", "jail_diet", "awareness", "scavenger" }, t = { "Não me acerta", "Can't Touch This" }, d = { "Baralho de esquiva: desviar de um tiro dá 10% de dano por 3 s.", "Dodge deck: dodging a shot gives 10% damage for 3 s." } },
+	{ k = "leveza", a = peca_e("colete", { level_1 = true, level_2 = true }), sk = { "sprinter", "awareness", "scavenger", "up_you_go", "optic_illusions" }, t = { "Pé na estrada", "On the Run" }, d = { "Terno ou colete leve: correndo, você leva 12% menos dano.", "Suit or light vest: take 12% less damage while sprinting." } },
+	{ k = "fartura", a = peca_e("equip", { ammo_bag = true }), sk = { "ammo_2x", "ammo_reservoir", "bandoliers", "scavenging" }, t = { "Fartura", "Plenty" }, d = { "Bolsa de munição: arma com mais de 80% da munição causa 8% mais dano.", "Ammo bag: a weapon above 80% ammo deals 8% more damage." } },
+	{ k = "frieza", a = function(s) for _, q in ipairs({ "prim", "sec" }) do local a = s:atual(q) if a and s:um_tiro(a.id) then local c = s:classe(a.id) if c == "fuzil" or c == "curta" then return true end end end return false end, sk = { "steady_grip", "stable_shot", "sharpshooter", "fire_control", "hitman" }, t = { "Cabeça fria", "Cool Head" }, d = { "Fuzil ou pistola de um tiro: três mortes seguidas na cabeça dão 15% de dano por 5 s.", "Single-fire rifle or pistol: three headshot kills in a row give 15% damage for 5 s." } },
+	-- secretas: o almanaque nao diz nem o que falta. Sem pericia: a propria build e a chave
+	{ k = "par", seg = true, a = function(s) local a, b = s:atual("prim"), s:atual("sec") return a and b and s:classe(a.id) == s:classe(b.id) or false end, t = { "Par perfeito", "Perfect Pair" }, d = { "Duas armas da mesma família: troca de arma 40% mais rápida.", "Two weapons of the same family: swap weapons 40% faster." } },
+	{ k = "pobreza", seg = true, a = function(s) return s.E.h >= 4 and s.E.pote == 0 end, t = { "Voto de pobreza", "Vow of Poverty" }, d = { "Do heist 5 em diante, com o pote zerado: 10% mais dano.", "From heist 5 on, with an empty pot: 10% more damage." } }, -- TRAVA: o pote baixo e o proprio preco
+	{ k = "cheia", seg = true, a = function(s) return (s.E.B.cartas or 0) >= 9 and #(s.E.B.rel or {}) >= 3 and #s.E.B.sk >= 10 end, t = { "Casa cheia", "Full House" }, d = { "Baralho completo, três relíquias e dez perícias: leva 10% menos dano.", "Full deck, three relics and ten skills: take 10% less damage." } }
 }
-local function com(self, c, extra) if not c.a(self) then return false end for _, y in ipairs(self.E.B.sk) do if tem(c.sk, y.k) then return true end end return extra and tem(c.sk, extra) or false end
+S.EXPLODE = { frag = true, frag_com = true, dada_com = true, dynamite = true, sticky_grenade = true, no69 = true }
+function S:lamina_de_arremesso(id) local d = id and tweak_data.blackmarket.projectiles[id] return d and not d.is_a_grenade and not d.pickup_amount and tostring(id):find("^wpn_prj") ~= nil or false end
+function S:deck_esquiva(i) -- pelo que o baralho da, e nao pelo nome
+	self.esq_deck = self.esq_deck or {}
+	if i and self.esq_deck[i] == nil then
+		local r = false
+		for _, c in ipairs(tweak_data.skilltree.specializations[i] or {}) do for _, u in ipairs(c.upgrades or {}) do if tostring(u):find("dodge", 1, true) then r = true end end end
+		self.esq_deck[i] = r
+	end
+	return i and self.esq_deck[i] or false
+end
+local function com(self, c, extra) if not c.a(self) then return false end if not c.sk then return not extra end for _, y in ipairs(self.E.B.sk) do if tem(c.sk, y.k) then return true end end return extra and tem(c.sk, extra) or false end
 function S:combos() local r = {} if self.E then for _, c in ipairs(self.COMBO) do if com(self, c) then r[#r + 1] = c end end end return r end
 function S:combo_de(k) for _, c in ipairs(self.COMBO) do if not com(self, c) and com(self, c, k) then return c end end end -- o que esta pericia completaria
+-- ALMANAQUE (1.8.3, pedido do usuario, como o Ammonomicon): a combinacao so aparece por inteiro depois de jogar um heist com ela valendo
+function S:descoberta(k) return self.M.alm and self.M.alm[k] or false end
+function S:descobre() -- chamado quando o heist comeca; devolve as novas
+	local r = {}
+	for _, c in ipairs(self:combos()) do if not self:descoberta(c.k) then self.M.alm = self.M.alm or {} self.M.alm[c.k] = true r[#r + 1] = c end end
+	return r
+end
+function S:falta_combo(c) -- quantas pericias faltam, e se falta a peca
+	local p = c.sk and 1 or 0
+	for _, y in ipairs(c.sk and self.E.B.sk or {}) do if tem(c.sk, y.k) then p = 0 end end
+	return p, not c.a(self)
+end
 function S:peso_combo(k) if not self:combo_de(k) then return 1 end local n = #self:combos() return n == 0 and 3 or n == 1 and 1.5 or 1 end -- como no Gungeon: a primeira vem com mais chance
 
 -- ---------- RELIQUIAS ----------
@@ -165,10 +207,10 @@ S.REL = { -- cada uma muda a regra e cobra um preco
 	{ k = "seguro", t = { "Seguro", "Insurance" }, d = { "Perder paga como desistir. Contratos pagam 1 a menos.", "Losing pays like giving up. Contracts pay 1 less." } },
 	{ k = "aposta", t = { "Aposta alta", "High Stakes" }, d = { "Contratos pagam 2 a mais, mas a aposta é de 2.", "Contracts pay 2 more, but the stake is 2." } },
 	{ k = "cacador", t = { "Caçador", "Hunter" }, d = { "Cada líder que caiu nesta sequência dá 3% de dano, até 15%. Os esquadrões vêm com 10% mais vida.", "Every leader downed this run gives 3% damage, up to 15%. Squads come with 10% more health." } },
-	{ k = "leve", t = { "Passo leve", "Light Step" }, d = { "Você anda 8% mais rápido e leva 8% mais dano.", "Move 8% faster and take 8% more damage." } }
+	{ k = "leve", t = { "Passo leve", "Light Step" }, d = { "Você anda 10% mais rápido e leva 5% mais dano.", "Move 10% faster and take 5% more damage." } }
 }
 function S:ref_rel(k) return acha(self.REL, k) end
-function S:rel_livres() local r, B = {}, self.E.B for _, x in ipairs(self.REL) do if not tem(B.rel, x.k) and not (x.k == "frias" and B.sem_granada) then r[#r + 1] = x.k end end return r end -- TRAVA: Maos frias nao sai para quem ja nao tem arremessavel
+function S:rel_livres() local r, B = {}, self.E.B for _, x in ipairs(self.REL) do if not tem(B.rel, x.k) and not (x.k == "frias" and (B.sem_granada or self:pac("furado"))) then r[#r + 1] = x.k end end return r end -- TRAVA: Maos frias nao sai para quem ja nao tem arremessavel
 function S:poe_rel(k)
 	local E = self.E
 	E.B.rel = E.B.rel or {}
@@ -205,72 +247,145 @@ end
 
 -- ---------- KITS ----------
 S.KIT = { -- abre = heists vencidos numa mesma sequencia. Variedade, e nao forca
-	{ k = "padrao", abre = 0, t = { "Padrão", "Standard" }, d = { "Três opções de cada peça, sem perícia.", "Three options for each item, no skills." } },
-	{ k = "fantasma", abre = 0, t = { "Fantasma", "Ghost" }, d = { "Armas com silenciador e uma perícia de agilidade. O colete nunca passa do balístico.", "Silenced weapons and an agility skill. Never more than a ballistic vest." } },
+	{ k = "padrao", abre = 0, t = { "Padrão", "Standard" }, d = { "Três opções de cada peça e uma perícia à escolha.", "Three options for each item and a skill of your choice." } },
+	{ k = "fantasma", abre = 0, t = { "Fantasma", "Ghost" }, d = { "Armas com silenciador, só de um tiro por clique. A perícia do começo é de agilidade. O colete nunca passa do balístico.", "Silenced weapons, single fire only. The starting skill is an agility one. Never more than a ballistic vest." } },
 	{ k = "tanque", abre = 5, t = { "Blindado", "Armored" }, d = { "Colete pesado e uma perícia de colete. Sem arremessável até o fim.", "Heavy vest and an armor skill. No throwables all run." } },
 	{ k = "medico", abre = 8, t = { "Socorrista", "Field Medic" }, d = { "Bolsa médica e uma perícia de socorro. Arma nova vem com 1 acessório a menos.", "Doctor bag and a medic skill. New weapons come with 1 attachment less." } },
-	{ k = "apostador", abre = 10, t = { "Apostador", "Gambler" }, d = { "Começa com 5 moedas que valem na loja, mas não em dinheiro. Perder paga só 20%.", "Starts with 5 coins good for the shop but worth no cash. Losing pays only 20%." } }
+	{ k = "apostador", abre = 10, t = { "Apostador", "Gambler" }, d = { "Uma perícia à escolha e 5 moedas que valem na loja, mas não em dinheiro. Perder paga só 20%.", "A skill of your choice and 5 coins good for the shop but worth no cash. Losing pays only 20%." } }
 }
-local KIT_SK = { fantasma = { "sprinter", "moving_target", "optic_illusions", "dance_instructor" }, tanque = { "iron_man", "show_of_force", "transporter" }, medico = { "combat_medic", "tea_time", "up_you_go" } }
+local KIT_SK = { fantasma = { "sprinter", "optic_illusions", "awareness" }, tanque = { "iron_man", "oppressor", "prison_wife" }, medico = { "combat_medic", "fast_learner", "up_you_go" } }
 function S:kit_aberto(k) local x = acha(self.KIT, k) return x and (self.M.melhor or 0) >= x.abre or false end
 function S:sem_granada() return self:rel("frias") or self.E and self.E.B.sem_granada or false end
+-- ARMA BRANCA (1.8.1, pedido do usuario): so no comeco, uma de utilidade contra uma de dano alto, sorteadas entre as que o jogo diz liberadas. Depois fica na build ate o fim
+function S:tipo_melee(id) local d = tweak_data.blackmarket.melee_weapons and tweak_data.blackmarket.melee_weapons[id] return d and (d.tase_data or d.dot_data_name) and "util" or "dano" end
+function S:duas_melee()
+	local util, dano, max = {}, {}, 0
+	local G = Global.blackmarket_manager and Global.blackmarket_manager.melee_weapons or {}
+	local function livre(id, d) return G[id] and G[id].unlocked and (not d.dlc or managers.dlc:is_dlc_unlocked(d.dlc)) and d.stats end
+	for id, d in pairs(tweak_data.blackmarket.melee_weapons or {}) do if livre(id, d) and self:tipo_melee(id) == "dano" then max = math.max(max, d.stats.max_damage or 0) end end
+	for id, d in pairs(tweak_data.blackmarket.melee_weapons or {}) do if livre(id, d) then
+		if self:tipo_melee(id) == "util" then util[#util + 1] = id elseif (d.stats.max_damage or 0) >= max * 0.9 then dano[#dano + 1] = id end
+	end end
+	table.sort(util) table.sort(dano)
+	local r = {}
+	if util[1] then r[1] = util[rnd(#util)] end
+	while #r < 2 and #dano > 0 do r[#r + 1] = table.remove(dano, rnd(#dano)) end -- sem nenhuma de utilidade liberada: duas de dano
+	return r[1] and r or nil
+end
 local function comeco_de(self, k) -- monta uma vez as opcoes de cada kit. TRAVA: desistir antes do primeiro heist devolve as mesmas opcoes
 	local M = self.M
-	M.comeco = M.comeco or {}
-	if M.comeco[k] then return M.comeco[k] end
+	if not M.comeco or M.comeco.v ~= 1100 then M.comeco = { v = 1100 } end -- opcoes guardadas por versao antiga nao valem
+	if M.comeco[k] then if not M.comeco[k].O.melee then M.comeco[k].O.melee = M.comeco.padrao and M.comeco.padrao.O.melee or self:duas_melee() end return M.comeco[k] end
 	local O = {}
+	self._tiro = k == "fantasma"
 	for _, s in ipairs(self.SLOT) do
 		if s == "prim" or s == "sec" then
 			O[s] = {}
 			local fora = {}
-			for i = 1, 3 do local a repeat a = self:nova_arma(s, 0) until not tem(fora, a.id) or #self:lista_armas(s) < 4 fora[i] = a.id if k == "fantasma" then a.mods = self:acessorios(a.id, 1, true) end O[s][i] = a end
+			for i = 1, 3 do
+				local a, reserva
+				for _ = 1, 60 do -- o Fantasma so aceita a que sai mesmo calada; sem outra, fica a melhor que apareceu
+					a = self:nova_arma(s, 0)
+					if a.id and not tem(fora, a.id) then
+						if k ~= "fantasma" then break end
+						a.mods = self:acessorios(a.id, 1, true)
+						if self:calada(a) then break end
+						reserva = reserva or a
+					end
+					a = nil
+				end
+				a = a or reserva
+				if a then fora[#fora + 1] = a.id O[s][#O[s] + 1] = a end
+			end
 		elseif s == "colete" and k == "tanque" then O[s] = { "level_5", "level_6" }
 		elseif s == "colete" and k == "fantasma" then O[s] = { "level_1", "level_2", "level_3" }
 		elseif s == "equip" and k == "medico" then O[s] = { "doctor_bag", "first_aid_kit" }
+		elseif s == "melee" then O[s] = M.comeco.padrao and M.comeco.padrao.O.melee or self:duas_melee() -- as mesmas duas em qualquer kit
 		else O[s] = self.sorteia_lista(self:lista(s), 3, s == "colete" and { "level_7" } or nil) end
 	end
+	self._tiro = nil
 	local sk
 	if KIT_SK[k] then local l = {} for _, x in ipairs(KIT_SK[k]) do if self:pericias()[x] then l[#l + 1] = x end end sk = l[1] and l[rnd(#l)] end
 	M.comeco[k] = { O = O, sk = sk }
 	return M.comeco[k]
+end
+-- PERICIA DO COMECO (1.8.3, escolha do usuario): uma de duas. TRAVAS: a dupla e a mesma em todo kit e volta igual ao desistir; so entra pericia que
+-- serve com qualquer arma e equipamento oferecidos, entao trocar a build depois nao estraga a escolha. Kit que ja tem a sua pericia nao ganha outra
+-- Uma sempre ajuda a sobreviver, a outra ajuda a atirar: nas gravacoes, o comeco doi porque o dano passa do colete para a vida. Listas a mao, so pericias comuns
+S.COMECO_SK = {
+	{ "oppressor", "sprinter", "awareness", "up_you_go", "scavenger", "show_of_force" },
+	{ "stable_shot", "steady_grip", "fire_control", "heavy_impact", "rifleman", "scavenging", "underdog" }
+}
+function S:duas_pericias()
+	local E, M = self.E, self.M
+	if M.comeco.sk then return copia(M.comeco.sk) end
+	local par = {}
+	for i, l in ipairs(self.COMECO_SK) do local tem_ = {} for _, k in ipairs(l) do if self:pericias()[k] then tem_[#tem_ + 1] = k end end if tem_[1] then par[i] = { k = tem_[rnd(#tem_)], ace = false } end end
+	if par[1] and par[2] then M.comeco.sk = par return copia(par) end
+	-- o jogo mudou os nomes: qualquer uma que sirva
+	local comb, pos = self.combina, E.pos
+	self.combina = function(eu, x)
+		local q = 3
+		for i = 1, 3 do E.pos = {} for s, o in pairs(E.O) do E.pos[s] = math.min(i, #o) end q = math.min(q, comb(eu, x)) end
+		return q >= 2 and q or 0
+	end
+	local ok, a, b = pcall(function() local a = self:sorteia_pericia(0) return a, a and self:sorteia_pericia(0, a.k) end)
+	self.combina, E.pos = comb, pos
+	if not ok or not a then return end
+	M.comeco.sk = { a, b }
+	return copia(M.comeco.sk)
 end
 function S:poe_kit(k)
 	local E = self.E
 	if not E or E.fase ~= "comeco" or not self:kit_aberto(k) then return false end
 	local c = copia(comeco_de(self, k))
 	E.kit, E.O, E.pos = k, c.O, {}
-	E.B = { cartas = 1, sk = c.sk and { { k = c.sk, ace = false } } or {}, rel = {}, sem_granada = k == "tanque" or nil, colete_max = k == "fantasma" and 3 or nil, menos = k == "medico" and 1 or nil }
+	E.B = { cartas = 1, sk = c.sk and { { k = c.sk, ace = false } } or {}, rel = {}, sem_granada = k == "tanque" or nil, um_tiro = k == "fantasma" or nil, colete_max = k == "fantasma" and 3 or nil, menos = k == "medico" and 1 or nil }
 	for s in pairs(E.O) do E.pos[s] = 1 end
+	if k == "tanque" then for i = #(E.pac or {}), 1, -1 do if E.pac[i] == "furado" then table.remove(E.pac, i) end end end -- TRAVA: sem arremessavel, o bolso furado seria bonus de graca
+	E.sk, E.skPos = nil, nil
+	if not c.sk then E.sk = self:duas_pericias() end
 	E.pote, E.din, E.exp = k == "apostador" and 5 or 0, 0, 0 -- TRAVA: essas 5 valem zero em dinheiro
 	self:guarda_arquivo()
 	return true
 end
 
--- ---------- PACTO: abre depois do heist 10. O bonus entra na hora em que a moeda e ganha, entao so paga o que foi jogado com ele ----------
+-- ---------- PACTO COM GRAUS (1.9): abre depois do heist 10. Cada toque sobe um grau, e depois do ultimo volta a zero. O bonus entra na hora em que a moeda e ganha ----------
+-- meu = regra de cada um; os outros sao do dono da sala. TRAVA: a soma para em 100%, e um pacto que nao pesa nada na sua build nao pode ser aceito
+S.PACTO_TETO = 1
 S.PACTO = {
-	{ k = "reforco", m = 0.15, t = { "Ficha suja", "Dirty Record" }, d = { "A polícia começa com um reforço que o suborno não tira.", "Police start with an upgrade that a bribe can't remove." }, p = { "todo heist vale 15% mais", "every heist is worth 15% more" } },
-	{ k = "magro", m = 0.15, t = { "Baralho magro", "Thin Deck" }, d = { "O baralho ganha 1 carta por vez, e não 2.", "Your deck gains 1 card at a time instead of 2." }, p = { "todo heist vale 15% mais", "every heist is worth 15% more" } },
-	{ k = "pressa", m = 0.2, t = { "Sem aquecimento", "No Warm-up" }, d = { "Até o heist 9, a dificuldade sobe um degrau.", "Difficulty goes up one step until heist 9." }, p = { "heists 1 a 9 valem 20% mais", "heists 1 to 9 are worth 20% more" } },
-	{ k = "chefao", m = 0.5, t = { "Chefão", "Big Boss" }, d = { "O esquadrão do chefe vem com 30% mais vida.", "The boss squad comes with 30% more health." }, p = { "heist de chefe vale 50% mais", "boss heists are worth 50% more" } }
+	{ k = "reforco", m = 0.15, g = 2, t = { "Ficha suja", "Dirty Record" }, d = { "A polícia começa com um reforço por grau, que o suborno não tira.", "Police start with one upgrade per rank that a bribe can't remove." } },
+	{ k = "pressa", m = 0.2, g = 2, ate = 9, t = { "Sem aquecimento", "No Warm-up" }, d = { "Até o heist 9, a dificuldade sobe um degrau por grau.", "Difficulty goes up one step per rank until heist 9." } },
+	{ k = "chefao", m = 0.5, g = 1, chefe = true, t = { "Chefão", "Big Boss" }, d = { "O esquadrão do chefe vem com 30% mais vida.", "The boss squad comes with 30% more health." } },
+	{ k = "equipe", m = 0.1, g = 2, t = { "Equipe crua", "Raw Crew" }, d = { "1: os bots não dão bônus de vida, colete e recarga. 2: o que eles ensinam também não vale.", "1: bots give no health, armor or reload bonus. 2: what they teach you doesn't count either." } },
+	{ k = "magro", m = 0.15, g = 1, meu = true, t = { "Baralho magro", "Thin Deck" }, d = { "O baralho ganha 1 carta por vez, e não 2.", "Your deck gains 1 card at a time instead of 2." } },
+	{ k = "vencido", m = 0.1, g = 2, meu = true, t = { "Kit vencido", "Expired Kit" }, d = { "Toda cura vale 25% menos por grau.", "All healing is worth 25% less per rank." } },
+	{ k = "furado", m = 0.05, g = 2, meu = true, t = { "Bolso furado", "Torn Pocket" }, d = { "1: a recarga de arremessável custa 50% mais. 2: ela não existe.", "1: throwable refills cost 50% more. 2: there are none." } },
+	{ k = "caro", m = 0.05, g = 3, meu = true, t = { "Preço de banca", "Newsstand Prices" }, d = { "Tudo na loja custa 1 moeda a mais por grau.", "Everything in the shop costs 1 more coin per rank." } },
+	{ k = "mudo", m = 0.05, g = 1, meu = true, t = { "Telefone mudo", "Dead Line" }, d = { "Nenhum contato aparece no caminho.", "No contact shows up along the way." } },
+	{ k = "pobre", m = 0.05, g = 1, meu = true, t = { "Sem juros", "No Interest" }, d = { "Moeda guardada não rende.", "Saved coins earn nothing." } }
 }
 function S:pacto_aberto() return (self.M.marco or 0) >= 10 end
+function S:pacto_serve(k) return not (k == "furado" and self:sem_granada()) end
 function S:troca_pacto(k)
-	local E = self.E
-	if not E or E.fase ~= "comeco" or not self:pacto_aberto() or not acha(self.PACTO, k) or k ~= "magro" and not self:dono() then return false end
+	local E, x = self.E, acha(self.PACTO, k)
+	if not E or not x or E.fase ~= "comeco" or not self:pacto_aberto() or not self:pacto_serve(k) or not x.meu and not self:dono() then return false end
 	E.pac = E.pac or {}
-	for i, x in ipairs(E.pac) do if x == k then table.remove(E.pac, i) self:guarda_arquivo() return true end end
-	E.pac[#E.pac + 1] = k
+	local n = 0
+	for _, y in ipairs(E.pac) do if y == k then n = n + 1 end end
+	if n < x.g then E.pac[#E.pac + 1] = k
+	else for i = #E.pac, 1, -1 do if E.pac[i] == k then table.remove(E.pac, i) end end end
 	self:guarda_arquivo()
 	return true
 end
 function S:bonus(h, chefe) -- quanto cada moeda ganha neste heist vale a mais
-	local v = 1
-	for _, x in ipairs(self.PACTO) do if self:pac(x.k) and (x.k ~= "pressa" or h < 10) and (x.k ~= "chefao" or chefe) then v = v + x.m end end
-	return v
+	local v = 0
+	for _, x in ipairs(self.PACTO) do local n = self:pac(x.k) if n and h <= (x.ate or h) and (chefe or not x.chefe) and not (x.k == "equipe" and self.sem_bots) then v = v + x.m * n end end
+	return 1 + math.min(self.PACTO_TETO, v)
 end
 
 -- ---------- JUROS: sobre o que estava guardado ANTES do heist, uma vez por heist vencido ----------
-function S:juros() local E = self.E return math.min(self:rel("cofre") and 5 or 3, math.floor((E.pote or 0) / 10)) end
+function S:juros() local E = self.E return self:pac("pobre") and 0 or math.min(self:rel("cofre") and 5 or 3, math.floor((E.pote or 0) / 10)) end
 
 -- ---------- CONTATO ----------
 S.CONTATO = {
@@ -282,7 +397,7 @@ S.CONTATO = {
 		faz = function(s, c) if tem(s.E.POL, c.a) then return false end table.insert(s.E.POL, c.a) s.E.divida = (s.E.divida or 0) + 6 return true end },
 	{ k = "bain", dono = true, t = { "Bain", "Bain" }, custo = 2, serve = function(s) return s.E.pote >= 2 end, monta = function() end,
 		d = function() return L("Três heists novos, com prêmios novos, por 2 moedas.", "Three new heists with new prizes, for 2 coins.") end, faz = function(s) s:mapa(true) return true end },
-	{ k = "gage", t = { "Gage", "Gage" }, custo = 3, serve = function(s) return s.E.pote >= 3 and not s.E.O.prim end, monta = function(s, c) local n = math.min(6, math.floor(s.E.h / 3) + 1) c.a = s:nova_arma("prim", n, s.E.B.prim.id) end,
+	{ k = "gage", t = { "Gage", "Gage" }, custo = 3, serve = function(s) return s.E.pote >= 3 and s.E.B.prim and not s.E.O.prim end, monta = function(s, c) local n = math.min(6, math.floor(s.E.h / 3) + 1) c.a = s:nova_arma("prim", n, s.E.B.prim.id) end,
 		d = function(s, c) return L("Troque a sua primária por ", "Trade your primary for ") .. s:nome("prim", c.a) .. L(", com ", ", with ") .. #c.a.mods .. L(" acessórios, por 3 moedas.", " attachments, for 3 coins.") end, faz = function(s, c) s.E.B.prim = c.a s.montada = nil return true end },
 	{ k = "dentista", desde = 6, t = { "Dentista", "The Dentist" }, serve = function(s) return #s.E.B.sk >= 4 and #(s.E.B.rel or {}) < s.REL_MAX and #s:rel_livres() > 0 end,
 		monta = function(s, c) local l = {} for _, y in ipairs(s.E.B.sk) do l[#l + 1] = y.k end c.a = table.remove(l, rnd(#l)) c.b = l[rnd(#l)] local r = s:rel_livres() c.c = r[rnd(#r)] end,
@@ -295,7 +410,7 @@ function S:ref_livres() local r = {} for _, x in ipairs(self.REF) do if not tem(
 function S:talvez_contato() -- TRAVA: nunca no heist em que da para parar (pegar e sair), e no minimo 2 heists entre um e outro
 	local E = self.E
 	E.contato = nil
-	if E.h % 10 == 0 or E.h - (E.ct_h or -9) < 2 or math.random() > 0.45 then return end
+	if self:pac("mudo") or E.h % 10 == 0 or E.h - (E.ct_h or -9) < 2 or math.random() > 0.45 then return end
 	local l = {}
 	for _, x in ipairs(self.CONTATO) do if (not x.dono or self:dono()) and E.h >= (x.desde or 2) and x.k ~= E.ct_quem and x.serve(self) then l[#l + 1] = x end end
 	local x = l[1] and l[rnd(#l)]
@@ -321,6 +436,7 @@ end
 function S:nova_vitrine()
 	local E, l, r = self.E, {}, {}
 	for _, x in ipairs(self.LOJA) do if E.h >= (x.desde or 0) and self.SERVE[x.k](self) then l[#l + 1] = x.k end end
+	if self:regra("vazia") then l = {} end
 	while #r < 3 and #l > 0 do r[#r + 1] = table.remove(l, rnd(#l)) end
 	E.vitrine, E.promo = r, r[1] and r[rnd(#r)] or nil
 end
@@ -331,6 +447,46 @@ function S:parte(como) -- parar 100%, desistir 60%, perder 40%. TRAVA: quem aban
 	if como == "parou" then return 1 end
 	if como == "desistiu" and not E.fugiu then return 0.6 end
 	return self:rel("seguro") and 0.6 or E.kit == "apostador" and 0.2 or 0.4
+end
+
+-- ---------- inventario trancado e equipe da casa (1.8.1) ----------
+function S:trancada() return self:ligada() and self.E ~= nil and not self.E.fim and self:vale() or false end
+S.BOTS = { -- a primeira arma da lista que existir e nao pedir DLC
+	{ n = "fuzil", skill = "crew_healthy", armas = { "new_m4", "amcar", "m16", "ak74" } },
+	{ n = "escopeta", skill = "crew_sturdy", armas = { "r870", "saiga", "huntsman" } },
+	{ n = "sniper", skill = "crew_eager", armas = {} }
+}
+local function de_graca(w, d) return w and not w.dlc and not w.global_value and not d.dlc end
+function S:arma_bot(i)
+	self.ab = self.ab or {}
+	if self.ab[i] ~= nil then return self.ab[i] or nil end
+	local b, r = self.BOTS[i], nil
+	local def = tweak_data.upgrades.definitions
+	for _, id in ipairs(b.armas) do local d = def[id] if not r and d and d.factory_id and tweak_data.weapon.factory[d.factory_id] and de_graca(tweak_data.weapon[d.weapon_id or id], d) then r = d.factory_id end end
+	if not r and b.n == "sniper" then -- primeiro um de graca; se nao houver, um da DLC que o jogo diz ser da pessoa
+		local gratis, dela
+		for _, id in ipairs(self:lista_armas("prim")) do
+			local w = tweak_data.weapon[id]
+			if w.categories[1] == "snp" then if de_graca(w, def[id] or {}) then gratis = gratis or id else dela = dela or id end end
+		end
+		r = (gratis or dela) and self:fabrica(gratis or dela)
+	end
+	-- todo sniper do jogo e de DLC: sem nenhum, o M308, que e de graca
+	if not r and b.n == "sniper" and def.new_m14 then r = def.new_m14.factory_id end
+	-- bot usa a versao "_npc" da arma (como o menu da equipe do jogo); a do jogador nao tem "usage" e derruba o jogo ao nascer
+	r = r and r .. "_npc"
+	if not r or not tweak_data.weapon.factory[r] then r = i ~= 1 and self:arma_bot(1) or false end
+	self.ab[i] = r
+	return r or nil
+end
+function S:bot(i, l)
+	local b = self.BOTS[(((tonumber(i) or 1) - 1) % #self.BOTS) + 1]
+	local f = self:arma_bot((((tonumber(i) or 1) - 1) % #self.BOTS) + 1)
+	if not f then return end
+	local r = {}
+	for k, v in pairs(l or {}) do r[k] = v end -- copia: o que e do inventario dele nao muda
+	r.primary, r.primary_slot, r.primary_category, r.skill, r.ability = f, nil, nil, not self:pac("equipe") and b.skill or nil, nil
+	return r
 end
 
 -- ---------- rede: o que e do dono da sala e a tela do convidado mostra ----------
@@ -361,7 +517,7 @@ function S:ouve_extra(quem, t)
 	if not c then return end
 	Global.retold_seq_sala = Global.retold_seq_sala or { h = 0, POL = {}, prox = {} }
 	local d = Global.retold_seq_sala
-	local function lista(x, l) local r = {} for n in x:gmatch("%d+") do local v = l[tonumber(n)] if v and #r < 4 then r[#r + 1] = type(v) == "table" and v.k or v end end return r end
+	local function lista(x, l) local r = {} for n in x:gmatch("%d+") do local v = l[tonumber(n)] if v and #r < 24 then r[#r + 1] = type(v) == "table" and v.k or v end end return r end
 	d.chefe, d.prem, d.pac = lista(c, self.CHEFES), lista(p, self.PREMIO), lista(q, self.PACTO)
 	return true
 end

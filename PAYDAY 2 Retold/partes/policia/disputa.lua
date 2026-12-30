@@ -269,6 +269,8 @@ function M:forca_justa(gs)
 	for _, c in pairs(gs:all_AI_criminals() or {}) do if alive(c.unit) then b = b + 1 end end
 	local mul = gs._tweak_data.assault.force_balance_mul
 	local n = math.max(1, math.min(#mul, h + (b > 0 and math.max(1, math.floor(b / 2)) or 0)))
-	local f = math.ceil(gs:_get_difficulty_dependent_value(gs._tweak_data.assault.force) * mul[n] * 0.85)
+	local s = Retold and Retold.seq
+	local h = s and s.E and s.vale and s:vale() and s:heist_da_vez() or 0
+	local f = math.ceil(gs:_get_difficulty_dependent_value(gs._tweak_data.assault.force) * mul[n] * (h >= 10 and 1 or h >= 7 and 0.93 or 0.85)) -- no fim da sequencia, quem perde gente nao ganha desconto
 	if a.force and f > a.force then self:conta("forca_corrigida") a.force = f end
 end

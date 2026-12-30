@@ -110,15 +110,19 @@ The mod only sends what each difficulty should have. Dozers placed by the missio
 
 You start with no skills and a bare weapon. After every heist you pick what to take, and the police get better too.
 
-<img src="assets/en/crime-spree.svg" alt="Timeline of ten heists: a skill and two deck cards every 2, weapons every 3, armor and gear every 5, police upgrades at heists 5 and 7, a boss squad at heists 5 and 10, a new deck or cash out at heist 10. The pot grows to 55 coins." width="100%">
+<img src="assets/en/crime-spree.svg" alt="Timeline of ten heists: a skill and two deck cards every 2, weapons every 3, armor and gear every 5, police upgrades at heists 5, 7 and 9, a boss squad at heists 5 and 10, a new deck or cash out at heist 10. The pot grows to 55 coins." width="100%">
 
+- **It starts small and ends hard.** The first three heists come from the start of career mode, like Jewelry Store and Bank Heist. From heist 7 on, squads show up more often. From heist 9 on, the police improve every two heists.
+- **Your build attracts its own kind.** If you lean toward criticals, more light guns, light vests and fitting skills show up. It is a nudge, not a promise: one of the two skills on offer is always wide open.
+- **No dead skills.** A skill that would do nothing with your gear is never offered. The screen shows your detection risk, which decides whether critical and dodge builds work.
 - **Skills have a rarity.** The more a skill costs in the base game, the rarer it is early on.
 - **The pot grows with each heist.** Every 10 heists you can stop and take it all. Give up and you keep 60%. Lose, 40%.
 - **The shop is paid with the pot.** An extra skill, an ace, a deck card, more attachments or one less police upgrade: getting stronger costs what you would take home.
 - **Each heist offers an optional contract,** such as winning without throwables. Stake 1 coin, win 3 to 5.
 - **Every 5 heists, a boss.** Each of the three heists comes with a squad on top of its regular police, and the one your gun would beat easily is never offered. Take down its leader for a relic, an item that changes one rule of the run.
 - **Every heist pays coins, plus a bonus shown on the map,** such as an aced skill. Longer heists give better bonuses. A saved pot earns interest.
-- **A skill and gear that fit together earn a named bonus.** Starting kits, optional pacts and contacts with a deal make each run different.
+- **A skill and gear that fit together earn a named bonus.** There are 20, three of them secret, and an almanac keeps the ones you have played.
+- **Each of the 22 heisters has a perk and a price,** and every 5 heists one of your bots teaches you something. Starting kits, optional pacts and contacts with a deal make each run different.
 - **Squad leaders and extra bags pay coins.** Every cleared heist is a loot card, and every 10 bring an exclusive cosmetic you don't have yet or 5 more cards.
 - **Coins are worth more on harder heists.** You can also pay from your offshore to start further ahead, without the rewards of the heists you skip.
 - **You can pause** at any point, play other modes, and come back to the same run.
@@ -133,6 +137,14 @@ You start with no skills and a bare weapon. After every heist you pick what to t
 If you own the DLC, or the attachment comes with the base game, it is always available and paid with cash. No stock, no continental coins.
 
 Regular heists also bring an optional contract that pays 20% more. You can turn it off.
+
+## Also in regular heists
+
+- **Throwables refill on your kills.** The stronger the throwable, the more kills it costs.
+- **Bots take orders.** Use the button that tells a bot to stay, but look at a spot instead: the closest one goes there and holds it.
+- **Banks have private security.** A few guards hold one position right after the alarm.
+
+Each one has a switch in the menu.
 
 ## A clean screen
 

@@ -63,6 +63,7 @@ local T = {
 	iat_sabota = "50. Sabotar a furadeira", iat_sabota_d = "Furadeira sozinha pode ser desligada por um policial. O radio avisa, ele leva 6 s e qualquer tiro nele interrompe.",
 	iat_chegada = "51. Chegar mais rapido", iat_chegada_d = "Longe de voces, os grupos saem logo da porta onde nasceram e correm em pe. Antes ficavam uns 10 s parados e corriam agachados.",
 	iat_forca = "52. Forca justa", iat_forca_d = "O jogo conta quem esta de pe no segundo em que o assalto comeca. Quem estava no chao cortava o assalto inteiro pela metade.",
+	iat_gensec = "53. Seguranca particular", iat_gensec_d = "Nos bancos, os primeiros a chegar sao os segurancas da GenSec: poucos, e so para segurar um lugar entre voces e o dinheiro.",
 	iat_barra_turno = "TURNO DA NOITE EM SERVIÇO", iat_barra_fornalha = "FORNALHA ACESA", iat_barra_muralha = "MURALHA AVANÇANDO", iat_barra_matilha = "MATILHA À SOLTA", iat_barra_mira = "MIRA FRIA EM POSIÇÃO",
 	iat_publico = "Permitir em salas publicas", iat_publico_d = "Desligado: em sala publica, a policia fica original."
 }

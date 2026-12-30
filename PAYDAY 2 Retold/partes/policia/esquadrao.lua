@@ -490,7 +490,9 @@ local function dificil() local ok, d = pcall(function() return tweak_data:diffic
 function M:esq_hora(gs, T, t)
 	local E = self.E
 	if not dificil() or gs._hunt_mode or gs._phalanx_spawn_group or managers.skirmish and managers.skirmish:is_skirmish() then return false end
-	if t - (E.ini or t) < PRIMEIRO or E.fim_t and t - E.fim_t < FOLGA * (self:reforco("descanso") and 0.5 or 1) * (1 - 0.3 * (E.mantem or 0)) then return false end -- como o diretor do Left 4 Dead: muda a FREQUENCIA, nunca a forca. Dominando, 230 s; apanhando, 430 s
+	local seq_ = Retold and Retold.seq
+	local ff = seq_ and seq_.folga and seq_:folga() or 1 -- Crime Spree: do heist 7 em diante, menos folga
+	if t - (E.ini or t) < PRIMEIRO * ff or E.fim_t and t - E.fim_t < FOLGA * ff * (self:reforco("descanso") and 0.5 or 1) * (1 - 0.3 * (E.mantem or 0)) then return false end -- como o diretor do Left 4 Dead: muda a FREQUENCIA, nunca a forca. Dominando, 230 s; apanhando, 430 s
 	if (E.dano_min or 0) > 2.8 then self:conta("esq_piedade") return false end -- quase 3 vidas inteiras no ultimo minuto (os 10% piores momentos gravados): espera
 	if T.phase == "sustain" and T.phase_end_t and T.phase_end_t - t < 45 then return false end -- nao comeca com o assalto acabando
 	local preso = managers.trade and managers.trade._criminals_to_respawn and #managers.trade._criminals_to_respawn > 0

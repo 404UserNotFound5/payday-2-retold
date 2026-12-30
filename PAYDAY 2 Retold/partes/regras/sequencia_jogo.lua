@@ -1,17 +1,18 @@
 -- Liga a sequencia roguelite (sequencia.lua) ao jogo. Cada bloco roda quando o script do jogo correspondente carrega.
 if not Retold then return end
-if not (Retold.seq and Retold.seq.pronta) then dofile(ModPath .. "sequencia.lua") dofile(ModPath .. "premios.lua") dofile(ModPath .. "extras.lua") Retold.seq.pronta = true end
+if not (Retold.seq and Retold.seq.pronta) then dofile(ModPath .. "sequencia.lua") dofile(ModPath .. "premios.lua") dofile(ModPath .. "extras.lua") dofile(ModPath .. "gente.lua") dofile(ModPath .. "rumo.lua") Retold.seq.pronta = true end
 local S, R = Retold.seq, RequiredScript:lower()
 local function L2(pt, en) return Retold:L(pt, en) end
 local function novo(c, nome, f) local o = c[nome] c[nome] = function(self, ...) if S:ligada() then return f(self, o, ...) end return o(self, ...) end end
 
 if R == "lib/tweak_data/crimespreetweakdata" and CrimeSpreeTweakData then
-	Hooks:PostHook(CrimeSpreeTweakData, "init", "Retold_seq_dados", function(self)
+	Hooks:PostHook(CrimeSpreeTweakData, "init", "Retold_seq_dados", function(self, td)
+		S:poe_mapas(self, td and td.narrative and td.narrative.stages) -- antes do desvio: o convidado precisa conhecer os mapas mesmo com a sequencia dele desligada
 		if not S:ligada() then return end
 		-- a build vem da sequencia, entao nao ha motivo para exigir nivel nem moeda
 		self.unlock_level, self.starting_levels, self.initial_cost, self.cost_per_level = 0, { 0 }, 0, 0
 		self.allow_highscore_continue = false
-		for _, l in ipairs(self.missions) do for _, m in ipairs(l) do S.DURA[m.id] = m.add or 5 m.add = 1 end end -- cada heist vale 1, e e isso que as telas do jogo mostram
+		for _, l in pairs(self.missions) do for _, m in ipairs(l) do S.DURA[m.id] = m.add or 5 m.add = 1 end end -- cada heist vale 1, e e isso que as telas do jogo mostram
 		for _, x in ipairs(S.REF) do if x.icone then table.insert(self.modifiers.loud, { class = "RetoldMod_" .. x.k, icon = x.icone, id = x.id, data = {} }) end end
 	end)
 
@@ -69,6 +70,7 @@ elseif R == "lib/managers/crimespreemanager" and CrimeSpreeManager then
 			local e = managers.statistics
 			local gi = managers.groupai:state()
 			x.assalto = not gi:whisper_mode()
+			x.bots = next(gi:all_AI_criminals()) ~= nil
 			local fim = managers.game_play_central:get_heist_timer()
 			if fim > 60 and S.entrou then x.parte = 1 - S.entrou / fim end
 			x.bolsas = managers.loot:get_secured_bonus_bags_amount()
@@ -181,15 +183,40 @@ elseif R == "lib/managers/blackmarketmanager" and BlackMarketManager then
 		local f = B[x[1]]
 		B[x[1]] = function(self, ...) return da(x[2]) or f(self, ...) end
 	end
+	-- 1.8.1: o jogo devolve o terno sem perguntar ao "forced_armor" em dois atalhos (bolsa de colete no inventario normal, ou nenhum colete marcado la).
+	-- Na sequencia o colete e sempre o da build; so o disfarce antes de por a mascara continua sendo o terno
+	local col = B.equipped_armor
+	function B:equipped_armor(kit, estado, ...)
+		local c = da("colete")
+		if not c then return col(self, kit, estado, ...) end
+		if estado and managers.player:current_state() == "civilian" then return self._defaults and self._defaults.armor or "level_1" end
+		return c
+	end
+	local ml = B.equipped_melee_weapon
+	function B:equipped_melee_weapon(...) return da("melee") or ml(self, ...) end
+	-- EQUIPE DA CASA (pedido do usuario, 29/12/2026): os bots nao vem mais do seu inventario. Um de fuzil (vida), um de escopeta (colete), um de sniper (recarga). Mascara e roupa continuam as suas
+	local hl = B.henchman_loadout
+	function B:henchman_loadout(i, ...)
+		local l = hl(self, i, ...)
+		if not (S:ligada() and S.E and S:vale()) then return l end
+		return S:bot(i, l) or l
+	end
 	-- o jogo guarda a ultima arma equipada; dentro da sequencia a resposta e sempre a da build
 	for _, x in ipairs({ { "equipped_primary", "primary" }, { "equipped_secondary", "secondary" } }) do
 		local f = B[x[1]]
 		B[x[1]] = function(self, ...) if da("prim") then return self:forced_weapon(x[2]) end return f(self, ...) end
 	end
 
+elseif R == "lib/managers/multiprofilemanager" and MultiProfileManager then
+	-- trocar de perfil trocaria o inventario inteiro no meio da sequencia
+	for _, k in ipairs({ "set_current_profile", "next_profile", "previous_profile", "open_quick_select" }) do
+		local o = MultiProfileManager[k]
+		if o then MultiProfileManager[k] = function(self, ...) if S:trancada() then if managers.menu_component then managers.menu_component:post_event("menu_error") end return end return o(self, ...) end end
+	end
+
 elseif R == "lib/managers/jobmanager" and JobManager then
 	local o = JobManager.is_forced
-	local TUDO = { primary = true, secondary = true, armor = true, deployable = true, throwable = true }
+	local TUDO = { primary = true, secondary = true, armor = true, deployable = true, throwable = true, melee = true }
 	function JobManager:is_forced(...) return S:ligada() and S.E and S:vale() and not S.desenhando and TUDO or o(self, ...) end -- a tela antes do heist mostra a build e nao deixa trocar
 
 elseif R == "lib/managers/menu/missionbriefinggui" and NewLoadoutItem then

@@ -31,6 +31,8 @@ if S == "lib/setups/gamesetup" then
 			if gs and gs._groups and M:ativo("perfil") then M:tenta("perfil", M.fichas, M, gs) end
 			if gs and gs._groups and M:ativo("medico") and (t >= (M.med_t or 0) or M.med_t - t > 5) then M.med_t = t + 1 M:tenta("medico", M.medicos, M, gs) end
 			if gs and gs._groups and M:ativo("sabota") then M:tenta("sabota", M.sabota, M, gs, t) end
+			if gs and gs._groups and Network:is_server() and (t >= (M.rede_t or 0) or M.rede_t - t > 5) then M.rede_t = t + 0.5 M:tenta("rede", M.rede_time, M, gs) end
+			if gs and gs._groups and M:ativo("gensec") then M:tenta("gensec", M.gensec_passo, M, gs, t) end
 			if gs and gs._groups and Retold and Retold.seq then M:tenta("disputa", M.abre_ficha, M, gs) M:tenta("disputa", M.cerco_fuga, M, gs, t) M:tenta("disputa", M.guarda_jeito, M) end
 			if gs and gs._groups and M:ativo("estilo") then M:tenta("estilo", M.estilos, M, gs) end
 			if M.combo and M.combo ~= M.combo_dito and M:ativo("combo") then
@@ -108,6 +110,7 @@ elseif S == "lib/managers/enemymanager" then
 		return m
 	end end)
 	Hooks:PostHook(EnemyManager, "on_enemy_registered", "IATatica_enviado", function(_, u)
+		M:tenta("rede", M.rede_nasce, M, u)
 		M:tenta("abates", function() local k = M:especie(u:base()._tweak_table) M.C.enviados[k] = (M.C.enviados[k] or 0) + 1 end)
 	end)
 

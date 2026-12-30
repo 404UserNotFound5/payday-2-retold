@@ -1,10 +1,22 @@
 -- SEQUENCIA DE CRIMES ROGUELITE (1.3). As regras; as telas estao em vestir.lua. Desenho e decisoes em plano/ROGUELITE.md.
 -- O save do jogo nao muda: a sequencia vive em mods/saves/retold_sequencia.json, e a Crime Spree normal que estava no save volta como estava se o Retold sair.
 if not Retold then return end
-local S = Retold.seq or { SLOT = { "deck", "colete", "prim", "sec", "granada", "equip" }, CADA = { deck = 10, colete = 5, prim = 3, sec = 3, granada = 5, equip = 5 } }
+local S = Retold.seq or { SLOT = { "deck", "colete", "prim", "sec", "granada", "equip", "melee" }, CADA = { deck = 10, colete = 5, prim = 3, sec = 3, granada = 5, equip = 5 } }
 Retold.seq = S
 local function L(pt, en) return Retold:L(pt, en) end
-local ARQ = SavePath .. "retold_sequencia.json"
+local ARQ, ARQ2 = SavePath .. "retold_sequencia.json", SavePath .. "retold_sequencia_copia.json"
+-- os heists 1 a 3 vem do comeco do modo carreira (pedido do usuario em 30/12/2026): joalheria, banco classico e o que vem logo depois, na ordem do proprio jogo (storymissionstweakdata)
+-- Fora de proposito: GO Bank (foi onde ele mais apanhou no comeco, nas gravacoes) e Train Heist (feito para o silencio)
+S.CARREIRA = { "jewelry_store", "bb_cash", "family", "arm_cro", "arm_hcm", "arm_fac", "arm_par", "arm_und", "mallcrasher", "four_stores", "ukrainian_job" }
+S.PRIMEIROS = { "jewelry_store", "bb_cash" } -- no heist 1, um destes dois sempre aparece
+-- a Crime Spree do jogo nao tem estes. Ficam numa lista a parte: o jogo os acha pelo nome, mas os sorteios dele e os nossos do heist 4 em diante nao os veem
+S.NOVOS_MAPAS = { jewelry_store = "jewelrystore", family = "diamondstore", mallcrasher = "mallcrasher", four_stores = "fourstores", ukrainian_job = "jewelrystore" }
+function S:poe_mapas(cs, etapas)
+	local l = {}
+	for _, id in ipairs(self.CARREIRA) do local e = self.NOVOS_MAPAS[id] and etapas and etapas[id] if e then l[#l + 1] = { id = id, stage_id = id, add = 5, icon = "csm_branchbank", level = e, ret_foto = "guis/dlcs/bro/textures/pd2/crimenet/" .. self.NOVOS_MAPAS[id] } end end
+	cs.missions.retold = l
+end
+S.LEVE_ATE = 3
 S.SO_SILENCIO = { kosugi = true, dark = true, fish = true, tag = true }
 
 -- Reforcos da policia: peso 1 leve, 2 medio, 3 pesado; id = modificador do jogo; os ret_ sao nossos e agem pela IA do dono da sala. Todos viajam pela rede do proprio jogo, entao aparecem na sala, na preparacao e no TAB de cada um
@@ -24,7 +36,7 @@ S.REF = {
 }
 S.PESO = { { "leve", "light" }, { "médio", "medium" }, { "pesado", "heavy" } }
 S.RARO = { [1] = { "comum", "common" }, [2] = { "comum", "common" }, [3] = { "incomum", "uncommon" }, [4] = { "rara", "rare" }, [6] = { "épica", "epic" }, [8] = { "lendária", "legendary" } }
-S.NOME = { deck = { "Baralho", "Perk deck" }, colete = { "Colete", "Armor" }, prim = { "Primária", "Primary" }, sec = { "Secundária", "Secondary" }, granada = { "Arremessável", "Throwable" }, equip = { "Equipamento", "Deployable" } }
+S.NOME = { deck = { "Baralho", "Perk deck" }, colete = { "Colete", "Armor" }, prim = { "Primária", "Primary" }, sec = { "Secundária", "Secondary" }, granada = { "Arremessável", "Throwable" }, equip = { "Equipamento", "Deployable" }, melee = { "Arma branca", "Melee" } }
 function S:t(x) return x and L(x[1], x[2]) or "" end
 function S:ref(k) for _, x in ipairs(self.REF) do if x.k == k then return x end end end
 
@@ -43,19 +55,22 @@ function S:ligada() return Retold.tela.sequencia ~= false end
 function S:guarda_arquivo()
 	self.M = self.M or {}
 	Global.retold_seq, Global.retold_seq_m = self.E, self.M
-	local a = io.open(ARQ, "w")
-	if a then a:write(json.encode({ v = 1, E = self.E or false, M = self.M })) a:close() end
+	local t = json.encode({ v = 1, E = self.E or false, M = self.M })
+	for _, q in ipairs({ ARQ, ARQ2 }) do local a = io.open(q, "w") if a then a:write(t) a:close() end end -- um depois do outro: se o jogo cair no meio de uma gravacao, a outra esta inteira
 end
 S.M = Global.retold_seq_m or {} -- o que passa de uma sequencia para outra: marco alcancado e a vez do cosmetico garantido
 function S:le_arquivo()
 	if Global.retold_seq ~= nil then self.E, self.M = Global.retold_seq or nil, Global.retold_seq_m or self.M return end
-	local a = io.open(ARQ, "r")
-	if a then
-		local ok, d = pcall(json.decode, a:read("*all"))
-		a:close()
-		self.E = ok and type(d) == "table" and type(d.E) == "table" and d.E or nil
-		self.M = ok and type(d) == "table" and type(d.M) == "table" and d.M or {}
-		Global.retold_seq_m = self.M
+	for _, q in ipairs({ ARQ, ARQ2 }) do
+		local a = io.open(q, "r")
+		local t = a and a:read("*all") or ""
+		if a then a:close() end
+		local ok, d = pcall(json.decode, t)
+		if ok and type(d) == "table" and type(d.M) == "table" and t:match("}%s*$") then -- inteiro
+			self.E, self.M = type(d.E) == "table" and d.E or nil, d.M
+			Global.retold_seq_m = self.M
+			break
+		end
 	end
 	if self.E then for _, k in ipairs({ "B", "O", "pos", "POL", "prox" }) do self.E[k] = type(self.E[k]) == "table" and self.E[k] or {} end self.E.B.sk = self.E.B.sk or {} end
 	Global.retold_seq = self.E or false
@@ -119,6 +134,9 @@ function S:lista_armas(slot)
 	self.la[slot] = r
 	return r
 end
+-- KIT FANTASMA (1.8.3, pedido do usuario): so arma de um tiro por clique, a sequencia inteira. Fora as automaticas, as de rajada e as que trocam de modo
+function S:um_tiro(id) local w = tweak_data.weapon[id] return w and w.FIRE_MODE == "single" and w.CAN_TOGGLE_FIREMODE ~= true and not (w.fire_mode_data and w.fire_mode_data.toggable) or false end
+function S:so_tiro() if self._tiro ~= nil then return self._tiro end return self.E and self.E.B.um_tiro or false end
 function S:comum(id) local c = tweak_data.weapon[id].categories return ARMAS_COMECO[c[1]] and not tem(c, "akimbo") end
 function S:fabrica(id) return managers.weapon_factory:get_factory_id_by_weapon_id(id) end
 function S:calada(a) if not a then return false end local ok, v = pcall(function() return managers.weapon_factory:has_perk("silencer", self:fabrica(a.id), self:planta(a)) end) return ok and v and true or false end
@@ -129,19 +147,20 @@ function S:planta(a)
 	for _, m in ipairs(a.mods or {}) do if tweak_data.weapon.factory.parts[m] then managers.weapon_factory:change_part_blueprint_only(f, m, b) end end
 	return b
 end
-local BOM = { damage = 3, spread = 1, recoil = 1, extra_ammo = 1, total_ammo_mod = 1, reload = 1 }
-function S:acessorios(id, n, calar)
+function S:acessorios(id, n, calar, alvo) -- os pesos vem de rumo.lua
+	local BOM, rumo = self:gosto_pecas(id, alvo)
+	local ocultar = rumo == "ocultar"
 	local f = self:fabrica(id)
 	local F = tweak_data.weapon.factory
 	local base = managers.weapon_factory:get_default_blueprint_by_factory_id(f)
 	local por = {}
 	for _, m in ipairs(F[f].uses_parts or {}) do
 		local p, bm = F.parts[m], tweak_data.blackmarket.weapon_mods and tweak_data.blackmarket.weapon_mods[m]
-		if p and bm and not p.unatainable and not p.inaccessible and not bm.is_a_unlockable and (bm.pc or bm.pcs) and not tem(base, m) and dlc(bm.dlc or p.dlc) and p.type ~= "charm" and p.type ~= "bonus" then
+		if p and bm and not p.unatainable and not p.inaccessible and not bm.is_a_unlockable and (bm.pc or bm.pcs) and not (p.perks and tem(p.perks, "fire_mode_auto") and self:so_tiro()) and not tem(base, m) and dlc(bm.dlc or p.dlc) and p.type ~= "charm" and p.type ~= "bonus" then
 			local nota, cala = 0, p.perks and tem(p.perks, "silencer")
 			for k, v in pairs(p.stats or {}) do nota = nota + (BOM[k] or 0) * (type(v) == "number" and v or 0) end
 			por[p.type] = por[p.type] or {}
-			table.insert(por[p.type], { m = m, n = nota, s = cala })
+			if not ocultar or cala or ((p.stats or {}).concealment or 0) >= 0 then table.insert(por[p.type], { m = m, n = nota, s = cala }) end -- quem se esconde nao poe peca que aparece
 		end
 	end
 	local tipos, r, b = {}, {}, copia(base)
@@ -157,7 +176,7 @@ function S:acessorios(id, n, calar)
 		primeiro = false
 		table.sort(l, function(a, c) return a.n == c.n and a.m < c.m or a.n > c.n end)
 		if #l > 0 then
-			local x = l[rnd(math.max(1, math.ceil(#l / 2)))] -- da metade melhor
+			local x = l[rnd(math.max(1, math.ceil(#l / (ocultar and 5 or 2))))] -- da metade melhor; escondendo, do quinto melhor
 			if not managers.weapon_factory:can_add_part(f, x.m, b) and managers.weapon_factory:change_part_blueprint_only(f, x.m, b) then r[#r + 1] = x.m end
 		end
 	end
@@ -236,14 +255,17 @@ local function por_peso(l, peso) -- sorteia um indice pelos pesos
 	for i = 1, #l do v = v - peso(l[i]) if v <= 0 then return i end end
 	return #l
 end
+S.por_peso = por_peso
 -- primeiro o preco (raridade), depois a pericia daquele preco: as caras quase nao saem no comeco e se igualam no heist 10
-function S:sorteia_pericia(h, fora)
+function S:sorteia_pericia(h, fora, livre) -- livre = sem puxar para o rumo da build
 	local r, g, ordem = math.min(0.95, 0.25 + 0.07 * h), {}, {}
+	local ch, rumo = 0, nil if not livre then ch, rumo = self:chance_rumo() end
+	local serve = rumo and math.random() < ch and self:do_rumo(rumo, fora) or nil -- com a chance do rumo, so entram as dele
 	for _, x in ipairs(self:pericias()) do
 		local t
 		for _, y in ipairs(self.E.B.sk) do if y.k == x.k then t = y end end
 		local q = self:combina(x)
-		if not (t and t.ace) and x.k ~= fora and q > 0 then
+		if not (t and t.ace) and x.k ~= fora and q > 0 and (not serve or serve[x.k]) then
 			local ace = t and true or false
 			local c = x.c[ace and 2 or 1]
 			local chave = c .. (ace and "a" or "b")
@@ -262,16 +284,22 @@ end
 function S:atual(s) local E = self.E if not E then return end local o = E.O[s] return o and o[E.pos[s] or 1] or E.B[s] end
 function S:nova_arma(slot, n, fora)
 	local l = {}
-	for _, id in ipairs(self:lista_armas(slot)) do if id ~= fora and (n > 0 or self:comum(id)) then l[#l + 1] = id end end
+	for _, id in ipairs(self:lista_armas(slot)) do if id ~= fora and (n > 0 or self:comum(id)) and (not self:so_tiro() or self:um_tiro(id)) then l[#l + 1] = id end end
+	if #l == 0 then l = self:lista_armas(slot) end -- nunca fica sem arma
+	l = self:arma_do_rumo(slot, l)
 	local id = l[rnd(#l)]
 	n = math.max(0, n - (self.E and self.E.fase ~= "comeco" and self.E.B.menos or 0))
+	if n > 0 and self:so_tiro() then -- Fantasma: arma nova tambem vem calada
+		local a for _ = 1, 25 do a = { id = id, mods = self:acessorios(id, n, true) } if self:calada(a) then break end id = l[rnd(#l)] end
+		return a
+	end
 	return { id = id, mods = n > 0 and self:acessorios(id, n, math.random() < 0.35) or {} }
 end
 function S:novo()
-	self.E = { h = 0, pote = 0, custo = 1, fase = "comeco", B = { cartas = 1, sk = {}, rel = {} }, O = {}, pos = {}, POL = {}, prox = {}, quedas = 0 }
+	self.E = { h = 0, pote = 0, custo = 1, fase = "comeco", B = { cartas = 1, sk = {}, rel = {} }, O = {}, pos = {}, POL = {}, prox = {}, quedas = 0, car = true }
 	self:poe_kit("padrao")
 	local c = self.M.comeco.padrao
-	if c.prox then self.E.prox, self.E.prem = copia(c.prox), copia(c.prem) else self:mapa() c.prox, c.prem = copia(self.E.prox), copia(self.E.prem) end -- desistir antes do primeiro heist nao sorteia de novo
+	if c.prox and self.M.comeco.car then self.E.prox, self.E.prem = copia(c.prox), copia(c.prem) else self:mapa() self.M.comeco.car = true c.prox, c.prem = copia(self.E.prox), copia(self.E.prem) end -- desistir antes do primeiro heist nao sorteia de novo
 	self:guarda_arquivo()
 end
 -- reforco da nossa IA so entra no sorteio se ela for agir: em sala publica ela fica desligada (a menos que o dono permita), e cada parte tem a sua chave
@@ -287,27 +315,39 @@ end
 function S:oferta()
 	local E = self.E
 	local h, B = E.h, E.B
-	E.O, E.pos, E.sk, E.skPos, E.pol, E.polPos = {}, {}, nil, nil, nil, nil
+	E.O, E.pos, E.sk, E.skPos, E.pol, E.polPos, E.bt, E.btPos = {}, {}, nil, nil, nil, nil, nil, nil
+	if h % 5 == 0 and h > 0 then E.bt = self:oferta_bots() end
 	local n = math.min(6, math.floor(h / 3))
 	if h % 3 == 0 then for _, s in ipairs({ "prim", "sec" }) do E.O[s] = { B[s], self:nova_arma(s, n, B[s].id) } end end
 	if h % 5 == 0 then for _, s in ipairs({ "colete", "granada", "equip" }) do
 		local l = self:lista(s)
 		if s == "colete" and B.colete_max then l = { unpack(l, 1, B.colete_max) } end
-		if s ~= "granada" or not self:sem_granada() then E.O[s] = sorteia(l, 2, { B[s] }) table.insert(E.O[s], 1, B[s]) end
+		if s ~= "granada" or not self:sem_granada() then E.O[s] = sorteia(l, 2, { B[s] }) if s == "colete" then self:puxa(E.O[s], l, function(x, v) return x.colete and tem(x.colete, v) end) end table.insert(E.O[s], 1, B[s]) end
 	end end
-	if h % 10 == 0 then E.O.deck = sorteia(self:lista("deck"), 2, { B.deck }) table.insert(E.O.deck, 1, B.deck) end
+	if h % 10 == 0 then E.O.deck = self:puxa(sorteia(self:lista("deck"), 2, { B.deck }), self:lista("deck"), function(x, v) return x.deck and self:deck_da(v, x.deck) end) table.insert(E.O.deck, 1, B.deck) end
 	for s in pairs(E.O) do E.pos[s] = 1 end
 	if h % 2 == 0 then
 		local a = self:sorteia_pericia(h)
-		local b = a and self:sorteia_pericia(h, a.k)
+		local b = a and self:sorteia_pericia(h, a.k, true) -- a segunda nao olha o rumo: sempre cabe uma surpresa
 		E.sk = a and { a, b } or nil
-	elseif h > 1 and h % 3 ~= 0 and self:dono() then
+	elseif h > 1 and (h % 3 ~= 0 or h >= 9) and self:dono() then -- do 9 em diante a policia melhora a cada dois heists, sem folga (1.10)
 		local l, R = {}, math.min(0.95, (h - 4) * 0.06)
-		for _, x in ipairs(self.REF) do if not tem(E.POL, x.k) and h + 1 >= (x.desde or 0) and self:funciona(x) then l[#l + 1] = x end end
+		for _, x in ipairs(self.REF) do if not tem(E.POL, x.k) and not (E.contato and E.contato.a == x.k) and h + 1 >= (x.desde or 0) and self:funciona(x) then l[#l + 1] = x end end -- TRAVA: o que o Locke propoe nao entra na oferta, senao aceitar os dois daria um reforco so
 		local r = {}
 		while #r < 2 and #l > 0 do r[#r + 1] = table.remove(l, por_peso(l, function(x) return R ^ (x.p - 1) end)).k end
 		E.pol = #r > 0 and r or nil
 	end
+end
+-- os do comeco da carreira que a pessoa pode jogar: um transporte por vez, para eles nao tomarem a lista, e fora o que a medida dela diz ser pesado
+function S:lista_carreira()
+	local l, tr, todos = {}, {}, {}
+	for _, t in pairs(tweak_data.crime_spree.missions) do for _, m in ipairs(t) do todos[m.id] = m end end
+	for _, id in ipairs(self.CARREIRA) do
+		local m = todos[id]
+		if m and m.level and dlc(m.level.dlc) and id ~= self.E.ultimo and self:peso_mapa(id) ~= 3 then table.insert(id:sub(1, 4) == "arm_" and tr or l, id) end
+	end
+	if #tr > 0 then l[#l + 1] = tr[rnd(#tr)] end
+	return l
 end
 -- tres heists; no maximo um so de silencio, e so se a build tem arma silenciada
 function S:mapa(repete) -- repete: o Bain trouxe outros heists; o esquadrao do chefe continua o mesmo
@@ -316,12 +356,32 @@ function S:mapa(repete) -- repete: o Bain trouxe outros heists; o esquadrao do c
 	for _, l in ipairs(tweak_data.crime_spree.missions) do for _, m in ipairs(l) do
 		if m.level and dlc(m.level.dlc) and m.id ~= E.ultimo then table.insert(self.SO_SILENCIO[m.id] and calado or barulho, m.id) end
 	end end
-	E.prox, E.qual = sorteia(barulho, 3, E.prox), nil
-	if not prox and #calado > 0 and (self:calada(self:atual("prim")) or self:calada(self:atual("sec"))) and math.random() < 0.6 then E.prox[rnd(#E.prox)] = calado[rnd(#calado)] end
+	if E.h + 1 <= self.LEVE_ATE then
+		local l = self:lista_carreira()
+		if #l < 3 then l = {} end
+		if #l == 0 then for _, id in ipairs(barulho) do if self:peso_mapa(id) == 1 then l[#l + 1] = id end end end
+		if #l < 3 then -- poucos leves pela medida: os tres menos pesados completam
+			local q = {} for _, id in ipairs(barulho) do q[#q + 1] = { id = id, n = self:nota(id) } end
+			table.sort(q, function(a, b) return a.n == b.n and a.id < b.id or a.n < b.n end)
+			l = {} for i = 1, math.min(6, #q) do l[i] = q[i].id end
+		end
+		if #l >= 3 then barulho = l end
+	end
+	local antes = E.prox
+	E.prox, E.qual = sorteia(barulho, 3, antes), nil
+	for _, id in ipairs(antes or {}) do if #E.prox < 3 and tem(barulho, id) and not tem(E.prox, id) then E.prox[#E.prox + 1] = id end end -- lista curta: repete em vez de vir com menos de tres
+	if E.h == 0 and not tem(E.prox, self.PRIMEIROS[1]) and not tem(E.prox, self.PRIMEIROS[2]) then local q = {} for _, id in ipairs(self.PRIMEIROS) do if tem(barulho, id) then q[#q + 1] = id end end if #q > 0 then E.prox[rnd(#E.prox)] = q[rnd(#q)] end end
+	if E.h + 1 > self.LEVE_ATE and not prox and #calado > 0 and (self:calada(self:atual("prim")) or self:calada(self:atual("sec"))) and math.random() < 0.6 then E.prox[rnd(#E.prox)] = calado[rnd(#calado)] end
 	E.chefe, E.chefe_sel = prox and (repete and chefe or sorteia(self.CHEFES, 5)) or nil, nil
+	if E.chefe and not repete and self:regra("revanche") then local k = self:mais_derrubado() E.chefe = { k, k, k, k } end
+	local v = E.chefe and not repete and self.M.ving
+	if v and v ~= self:mais_facil() then -- vinganca: ele e um dos tres. TRAVA: se a sua arma o derrete, a marca espera o proximo heist de chefe
+		if not tem({ E.chefe[1], E.chefe[2], E.chefe[3] }, v) then for i = #E.chefe, 1, -1 do if E.chefe[i] == v then table.remove(E.chefe, i) end end table.insert(E.chefe, 1, v) end
+		E.ving, self.M.ving = v, nil
+	end
 	self:sorteia_premios()
 end
-function S:falta() local E = self.E self:confere_chefe() return E.rel and "reliquia" or E.sk and not E.skPos and "pericia" or E.pol and not E.polPos and "policia" or E.pulo and "pulo" or self:dono() and not E.qual and "heist" or nil end
+function S:falta() local E = self.E self:confere_chefe() return E.rel and "reliquia" or E.sk and not E.skPos and "pericia" or E.pol and not E.polPos and "policia" or E.bt and not E.btPos and "bots" or E.pulo and "pulo" or self:dono() and not E.qual and "heist" or nil end
 -- fecha as escolhas: o que esta nas setas vira a build
 function S:fecha()
 	local E = self.E
@@ -335,12 +395,17 @@ function S:fecha()
 		local k, a = E.sk[E.skPos], nil
 		for _, y in ipairs(B.sk) do if y.k == k.k then a = y end end
 		if a then a.ace = true else B.sk[#B.sk + 1] = { k = k.k, ace = false } end
+		if k.k == "backstab" or k.k == "jail_diet" then self:afina() end
 	end
-	if E.pol and E.polPos then E.POL[#E.POL + 1] = E.pol[E.polPos] end
+	if E.pol and E.polPos and not tem(E.POL, E.pol[E.polPos]) then E.POL[#E.POL + 1] = E.pol[E.polPos] end
+	self:fecha_gente()
 	E.O, E.pos, E.sk, E.skPos, E.pol, E.polPos = {}, {}, nil, nil, nil, nil
 	if E.fase == "comeco" then
 		E.fase = "depois"
-		if self:pac("reforco") and self:dono() and not E.pol_fixo then local l = self:ref_livres() if l[1] then E.pol_fixo = l[rnd(#l)] E.POL[#E.POL + 1] = E.pol_fixo end end
+		for _ = 1, self:dono() and not E.pol_fixo and tonumber(self:pac("reforco")) or 0 do
+			local l = self:ref_livres()
+			if l[1] then E.pol_fixo = E.pol_fixo or {} E.pol_fixo[#E.pol_fixo + 1] = l[rnd(#l)] E.POL[#E.POL + 1] = E.pol_fixo[#E.pol_fixo] end
+		end
 	end
 	self:guarda_arquivo()
 	self:espelha()
@@ -351,14 +416,21 @@ function S:comecou()
 	local E = self.E
 	if not E or E.fim then return end
 	while E.pulo do -- convidado que ainda escolhia os rounds pulados
-		E.skPos, E.polPos = E.sk and (E.skPos or rnd(#E.sk)) or nil, E.pol and (E.polPos or 1) or nil
+		E.skPos, E.polPos, E.btPos = E.sk and (E.skPos or rnd(#E.sk)) or nil, E.pol and (E.polPos or 1) or nil, E.bt and (E.btPos or 1) or nil
 		if not self:segue() then break end
 	end
 	if E.sk and not E.skPos then E.skPos = rnd(#E.sk) end
 	if E.pol and not E.polPos then E.pol = nil end
-	if next(E.O) or E.sk or E.pol or E.fase == "comeco" then self:fecha() end
+	if E.bt and not E.btPos then E.btPos = rnd(#E.bt) end
+	if next(E.O) or E.sk or E.pol or E.bt or E.fase == "comeco" then self:fecha() end
 	E.rel = E.rel and self:escolhe_rel(rnd(#E.rel)) and nil or nil
 	E.jogando, E.hoje, E.gratis = true, {}, nil
+	self:zera_medida()
+	local novas = self:descobre()
+	if novas[1] and DelayedCalls and managers.chat then
+		local n = {} for i, c in ipairs(novas) do n[i] = self:t(c.t) end
+		DelayedCalls:Add("Retold_almanaque", 8, function() pcall(managers.chat.feed_system_message, managers.chat, ChatManager.GAME, L("Nova no almanaque: ", "New in the almanac: ") .. table.concat(n, ", ") .. ".") end)
+	end
 	self.M.comeco = nil -- o primeiro heist foi jogado: a proxima sequencia ja pode sortear outras opcoes
 	self:guarda_arquivo()
 end
@@ -366,8 +438,10 @@ function S:vence(id, x)
 	local E = self.E
 	if not E or E.fim then return end
 	E.jogando = nil
+	self:mede(id) -- antes de somar o heist: a dificuldade e a do que acabou
 	E.h, E.ultimo, E.custo, E.fase = E.h + 1, id, 1, "depois"
 	self:ganhos(x)
+	self:pol_fundo()
 	if E.h % 2 == 0 then E.B.cartas = math.min(9, E.B.cartas + (self:pac("magro") and 1 or 2)) end
 	self:oferta()
 	self:mapa()
@@ -380,16 +454,18 @@ end
 function S:acaba(como)
 	local E = self.E
 	if not E or E.fim then return end
+	local no_heist = E.jogando
 	E.jogando = nil
+	if como == "perdeu" and no_heist then local d = self:da_sala() pcall(self.mede, self, (d and d.prox or E.prox)[d and d.qual or E.qual or 0]) self:marca_vinganca() end
 	local m = math.floor(E.pote * self:parte(como) + 0.001)
-	E.fim = { como = como, m = m }
+	E.fim = { como = como, m = m, por = como == "perdeu" and no_heist and self:culpado() or nil }
 	E.fim.din, E.fim.exp = self:valor(E, m)
-	E.O, E.pos, E.sk, E.pol, E.rel, E.contato = {}, {}, nil, nil, nil, nil
+	E.O, E.pos, E.sk, E.pol, E.rel, E.contato, E.bt = {}, {}, nil, nil, nil, nil, nil
 	self:guarda_arquivo()
 	self:espelha()
 end
 function S:pode_parar() local E = self.E return E and not E.fim and E.fase == "depois" and E.h > 0 and E.h % 10 == 0 and not E.pulo end
-function S:pode_sortear() local E = self.E return E and not E.fim and E.fase ~= "comeco" and not E.pulo and (next(E.O) or E.sk or E.pol) and true or false end
+function S:pode_sortear() local E = self.E return E and not E.fim and E.fase ~= "comeco" and not E.pulo and (next(E.O) or E.sk or E.pol or E.bt) and true or false end
 function S:sorteia_de_novo()
 	local E = self.E
 	if not self:pode_sortear() or not E.gratis and E.pote < E.custo then return false end
@@ -433,6 +509,11 @@ function S:espelha_em(m)
 	local g, E = m._global, self.E
 	g.in_progress, g.spree_level, g.reward_level, g.winning_streak, g.failure_data, g.refund_allowed, g.randomization_cost, g.unshown_rewards = E ~= nil, E and E.h or 0, 0, 0, nil, false, false, {}
 	g.available_missions, g.modifiers = {}, {}
+	if E and not E.car and managers and managers.crime_spree == m then -- sequencia da versao antiga, ainda nos tres primeiros: os heists ja oferecidos viram os da carreira. TRAVA: a marca deixa trocar uma vez so
+		E.car = true
+		if E.jogando then E.quedas = -1 end -- a 1.9 derrubava o jogo sozinha: a queda dela nao gasta o perdao
+		if E.h < self.LEVE_ATE and not E.fim then E.ultimo = nil self:mapa() end
+	end
 	if E then
 		for i, id in ipairs(E.prox) do g.available_missions[i] = m:get_mission(id) end
 		for i, k in ipairs(E.POL) do local x = self:ref(k) if x then g.modifiers[#g.modifiers + 1] = { id = x.id, level = i } end end

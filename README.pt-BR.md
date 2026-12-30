@@ -110,15 +110,19 @@ O mod só manda o que cada dificuldade deve ter. Dozers postos pela própria mis
 
 Você começa sem perícia e com arma pelada. A cada heist vencido, escolhe o que levar, e a polícia também melhora.
 
-<img src="assets/pt/crime-spree.svg" alt="Linha de dez heists: perícia e duas cartas a cada 2, armas a cada 3, colete e equipamento a cada 5, reforço da polícia nos heists 5 e 7, esquadrão do chefe nos heists 5 e 10, baralho novo ou saque no 10. O pote chega a 55 moedas." width="100%">
+<img src="assets/pt/crime-spree.svg" alt="Linha de dez heists: perícia e duas cartas a cada 2, armas a cada 3, colete e equipamento a cada 5, reforço da polícia nos heists 5, 7 e 9, esquadrão do chefe nos heists 5 e 10, baralho novo ou saque no 10. O pote chega a 55 moedas." width="100%">
 
+- **Começa pequeno e termina difícil.** Os três primeiros heists vêm do começo do modo carreira, como a Joalheria e o Bank Heist. Do heist 7 em diante, os esquadrões aparecem mais vezes. Do 9 em diante, a polícia melhora a cada dois heists.
+- **A build puxa coisas do mesmo estilo.** Quem vai para o crítico vê mais arma leve, colete leve e perícia que combina. É um empurrão, não uma promessa: uma das duas perícias oferecidas é sempre livre.
+- **Sem perícia morta.** A que não faria nada com o seu equipamento nunca é oferecida. A tela mostra o seu risco de detecção, que decide se crítico e esquiva funcionam.
 - **As perícias têm raridade.** Quanto mais cara no jogo original, mais rara no começo.
 - **O pote cresce a cada heist.** De 10 em 10, dá para parar e levar tudo. Desistiu, leva 60%. Perdeu, 40%.
 - **A loja é paga com o pote.** Perícia extra, ace, carta do baralho, mais acessórios ou um reforço da polícia a menos: ficar mais forte custa o que você levaria.
 - **Cada heist oferece um contrato opcional,** como vencer sem usar arremessável. Aposte 1 moeda e ganhe de 3 a 5.
 - **A cada 5 heists, um chefe.** Cada um dos três heists traz um esquadrão somado à polícia de sempre, e o que a sua arma venceria fácil nunca aparece. Derrube o líder e leve uma relíquia, um item que muda uma regra da sequência.
 - **Todo heist dá moedas, mais um bônus que aparece no mapa,** como uma perícia em ace. Os mais longos dão bônus melhores. Pote guardado rende juros.
-- **Perícia e equipamento que se completam ganham um bônus com nome.** Kits de saída, pactos opcionais e contatos com propostas deixam cada sequência diferente.
+- **Perícia e equipamento que se completam ganham um bônus com nome.** São 20, três deles secretos, e um almanaque guarda os que você já jogou.
+- **Cada um dos 22 assaltantes tem um ganho e um preço,** e a cada 5 heists um dos bots ensina alguma coisa a você. Kits de saída, pactos opcionais e contatos com propostas deixam cada sequência diferente.
 - **Líder de esquadrão e bolsa extra pagam moedas.** Cada heist vencido vale uma carta de loot, e a cada 10 vem um visual exclusivo que você ainda não tem ou mais 5 cartas.
 - **A moeda vale mais nos heists mais difíceis.** Também dá para pagar com a offshore e começar na frente, sem as recompensas dos heists pulados.
 - **Dá para pausar** em qualquer ponto, jogar outros modos e voltar para a mesma sequência.
@@ -127,6 +131,14 @@ Você começa sem perícia e com arma pelada. A cada heist vencido, escolhe o qu
 <img src="assets/crime-spree-screen.jpg" alt="Tela da Crime Spree antes do heist 5: duas perícias para escolher, o equipamento atual e três heists, cada um com um esquadrão de chefe diferente." width="100%">
 
 <sub>Tela do jogo. O mod fica em português quando o jogo está em português, e em inglês nos outros idiomas.</sub>
+
+## Também nos heists comuns
+
+- **Arremessável recarrega com as suas mortes.** Quanto mais forte ele é, mais mortes custa.
+- **Os bots recebem ordens.** Use o botão de mandar um bot ficar, mas olhando para um lugar: o mais perto vai para lá e segura.
+- **Os bancos têm segurança particular.** Alguns guardas seguram uma posição logo depois do alarme.
+
+Cada um tem uma chave no menu.
 
 ## Acessórios sem estoque
 

@@ -3,6 +3,7 @@
 local S = Retold.seq
 local function L(pt, en) return Retold:L(pt, en) end
 local function rnd(n) return math.random(n) end
+local function tem(l, v) for _, x in ipairs(l or {}) do if x == v then return true end end return false end
 S.LIDER, S.LIDER_MAX, S.BOLSA_MAX, S.APOSTA = 2, 2, 5, 1 -- moedas por lider, lideres que contam por heist, bolsas que contam por heist, custo de aceitar o contrato
 S.CARTAS_BLOCO, S.CARTAS_CHEIO = 5, 10 -- a cada 10 heists: cosmetico ou 5 cartas; com a colecao completa, 10 cartas
 -- cartas do jogo no nivel 100: peca de arma 49%, mascara 16%, material 15%, textura 13%, dinheiro 5%. Sem estoque de pecas, metade nao valeria nada
@@ -41,7 +42,7 @@ S.LOJA = { -- preco = p mais 1 por compra ja feita na sequencia; cada item uma v
 	{ k = "pericia", p = 4, t = { "Perícia extra", "Extra skill" }, d = { "Uma perícia comum que combina com a sua build, na hora.", "A common skill that fits your build, right away." } },
 	{ k = "ace", p = 6, t = { "Fechar uma perícia", "Ace a skill" }, d = { "Uma das suas perícias vira ace.", "One of your skills becomes aced." } },
 	{ k = "carta", p = 3, t = { "Carta do baralho", "Deck card" }, d = { "O seu baralho ganha mais uma carta.", "Your perk deck gains one more card." } },
-	{ k = "arma", p = 4, t = { "Oficina", "Workshop" }, d = { "Mais dois acessórios na arma que tem menos.", "Two more attachments on the weapon that has fewer." } },
+	{ k = "arma", p = 3, t = { "Oficina", "Workshop" }, d = { "Mais dois acessórios na arma que tem menos.", "Two more attachments on the weapon that has fewer." } },
 	{ k = "suborno", p = 8, t = { "Suborno", "Bribe" }, d = { "Tira o último reforço da polícia.", "Removes the latest police upgrade." } },
 	{ k = "reliquia", p = 8, desde = 5, t = { "Relíquia", "Relic" }, d = { "Uma relíquia sorteada. Você leva no máximo 3.", "One random relic. You can carry 3 at most." } }
 }
@@ -49,7 +50,7 @@ function S:item(k) for _, x in ipairs(self.LOJA) do if x.k == k then return x en
 function S:preco_loja(k)
 	local E = self.E
 	if E and E.vale and self:por_que_nao(k, true) == nil then return 0 end -- premio "compra gratis": vale para o primeiro item comprado
-	local p = self:item(k).p + (E and E.compras or 0) + (self:rel("cofre") and 1 or 0)
+	local p = self:item(k).p + (E and E.compras or 0) + (self:rel("cofre") and 1 or 0) + (self:pac("caro") or 0)
 	return E and E.promo == k and math.ceil(p / 2) or p
 end
 local function simples(self) -- pericias baratas que ele nao tem e que servem para a build
@@ -66,14 +67,14 @@ local function abertas(self) local r = {} for _, y in ipairs(self.E.B.sk) do loc
 local function magra(self) -- a arma da build com menos acessorios, se ainda couber
 	local a, b = self.E.B.prim, self.E.B.sec
 	local x = a and b and (#(b.mods or {}) < #(a.mods or {}) and { "sec", b } or { "prim", a })
-	return x and #(x[2].mods or {}) < 6 and x or nil
+	return x and #(x[2].mods or {}) < math.min(6, self:max_pecas(x[2])) and x or nil -- quem se esconde tem menos pecas que servem: a Oficina nao cobra por nada
 end
 local SERVE = {
 	pericia = function(s) return #simples(s) > 0 end,
 	ace = function(s) return #abertas(s) > 0 end,
 	carta = function(s) return (s.E.B.cartas or 0) < 9 end,
 	arma = function(s) return magra(s) ~= nil end,
-	suborno = function(s) return s:dono() and #s.E.POL > 0 and s.E.POL[#s.E.POL] ~= s.E.pol_fixo end, -- TRAVA: o reforco do pacto nao se compra de volta
+	suborno = function(s) return s:dono() and #s.E.POL > 0 and not (type(s.E.pol_fixo) == "table" and tem(s.E.pol_fixo, s.E.POL[#s.E.POL]) or s.E.pol_fixo == s.E.POL[#s.E.POL]) end, -- TRAVA: o reforco do pacto nao se compra de volta
 	reliquia = function(s) return #(s.E.B.rel or {}) < s.REL_MAX and #s:rel_livres() > 0 end
 }
 S.SERVE = SERVE
@@ -88,8 +89,8 @@ function S:por_que_nao(k, sem_preco)
 	return E.pote < self:preco_loja(k) and "caro" or nil
 end
 local FAZ = {
-	pericia = function(s) local l = simples(s) local x = l[rnd(#l)] table.insert(s.E.B.sk, { k = x.k, ace = false }) return x.k end,
-	ace = function(s) local l = abertas(s) local x = l[rnd(#l)] x.ace = true return x.k end,
+	pericia = function(s) local l = simples(s) local x = l[S.por_peso(l, function(y) return s:peso_rumo(y.k) end)] table.insert(s.E.B.sk, { k = x.k, ace = false }) return x.k end,
+	ace = function(s) local l = abertas(s) local x = l[S.por_peso(l, function(y) return s:peso_rumo(y.k) end)] x.ace = true return x.k end,
 	carta = function(s) s.E.B.cartas = s.E.B.cartas + 1 return true end,
 	arma = function(s)
 		local x = magra(s)
@@ -161,12 +162,21 @@ function S:fez(k, quem)
 	if not E or not E.jogando or E.fim or not self:vale() then return end
 	E.hoje = E.hoje or {}
 	E.hoje[k] = (E.hoje[k] or 0) + 1
-	if k == "lider" then if quem and quem == self:chefe_deste() then E.hoje.chefe_caiu = true end self:guarda_arquivo() end
+	if k == "lider" then
+		local H = E.hoje
+		if quem then self.M.caiu = self.M.caiu or {} self.M.caiu[quem] = (self.M.caiu[quem] or 0) + 1 end
+		if quem and not H.chefe_caiu and quem == self:chefe_deste() then
+			H.chefe_caiu = true
+			if self:regra("dois") then H.segundo, H.chefe_veio, H.chefe_voltas = true, nil, nil end -- heist 15 em diante: agora vem o segundo
+		elseif quem and H.segundo and quem == self:chefe2() then H.segundo_caiu = true end
+		self:guarda_arquivo()
+	end
 end
 -- chamado por vence(), ja com o heist somado. x = { bolsas, mortes, cabeca, especiais }
 function S:ganhos(x)
 	local E, h = self.E, self.E.hoje or {}
 	x = x or {}
+	self.sem_bots = x.bots == false or nil -- TRAVA: "Equipe crua" nao paga nada em heist jogado sem bot nenhum (equipe de IA desligada, ou sala cheia)
 	local g = { heist = E.h, lider = math.min(h.lider or 0, self.LIDER_MAX) * self.LIDER, bolsas = math.max(0, math.min(self.BOLSA_MAX, x.bolsas or 0)), contrato = 0 }
 	if E.ct_ok and E.ct then
 		local c = self:contrato(E.ct)
@@ -178,13 +188,13 @@ function S:ganhos(x)
 	local qual = d and d.qual or E.qual
 	local chefe = self:chefe_deste()
 	E.foi_chefe = chefe and E.h or nil
-	local pote = E.pote
+	if E.ving and chefe then if chefe == E.ving and h.chefe_caiu then g.vinga = self.VINGA end E.ving = nil end -- vale uma vez, ganhando ou nao
 	g.juros = self:juros()
 	g.divida, E.divida = E.divida or 0, nil
 	if x.parte and x.parte < 0.5 then -- TRAVA: entrou na sala com mais da metade do heist feita. Leva metade das moedas do heist e nada dos extras
-		g.meia, g.lider, g.bolsas, g.contrato, g.juros = true, 0, 0, 0, 0
+		g.meia, g.lider, g.bolsas, g.contrato, g.juros, g.vinga = true, 0, 0, 0, 0, nil
 		self:ganha(math.max(1, math.floor(E.h / 2)), E.h)
-	else self:ganha(E.h + g.lider + g.bolsas + g.contrato + g.juros, E.h) end
+	else self:ganha(E.h + g.lider + g.bolsas + g.contrato + g.juros + (g.vinga or 0), E.h) end
 	if g.divida > 0 then self:ganha(g.divida, E.h) end
 	if h.lider then E.lideres = (E.lideres or 0) + math.min(h.lider, self.LIDER_MAX) end
 	E.ganhou, E.hoje, E.comprou, E.ct_antes, E.vendeu, E.rel_nova, E.fugiu = g, nil, nil, E.ct, nil, nil, nil
@@ -282,11 +292,11 @@ local function avanca(self) -- mais um round sem jogar; para no primeiro que tem
 		E.h, E.custo, E.fase, E.pulo = E.h + 1, 1, "depois", E.pulo - 1
 		if E.h % 2 == 0 then E.B.cartas = math.min(9, E.B.cartas + (self:pac("magro") and 1 or 2)) end
 		self:oferta()
-	until E.pulo <= 0 or next(E.O) or E.sk or E.pol
+	until E.pulo <= 0 or next(E.O) or E.sk or E.pol or E.bt
 	if E.pulo <= 0 then E.pulo = nil self:mapa() self:novo_contrato() self:nova_vitrine() end
 end
 function S:pula(k)
-	if not self:pode_pular(k) then return false end
+	if not self:pode_pular(k) or self.E.sk and not self.E.skPos then return false end -- a pericia do comeco vem antes, senao ela se perderia
 	managers.money:deduct_from_offshore(self:preco_pulo(k))
 	self:fecha()
 	self.E.pulo, self.E.pulou = k, k
@@ -298,7 +308,7 @@ function S:pula(k)
 end
 function S:segue() -- escolhas deste round pulado feitas: vai para o proximo
 	local E = self.E
-	if not E or not E.pulo or E.sk and not E.skPos or E.pol and not E.polPos then return false end
+	if not E or not E.pulo or E.sk and not E.skPos or E.pol and not E.polPos or E.bt and not E.btPos then return false end
 	self:fecha()
 	avanca(self)
 	self:guarda_arquivo()

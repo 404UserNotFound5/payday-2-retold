@@ -2,11 +2,11 @@
 if IATatica then return end
 IATatica = { pasta = ModPath, arquivo = SavePath .. "ia_tatica.json", erros = {}, cont = {}, abates = {}, vagas = {}, miram = {} }
 local M = IATatica
-M.versao = "1.9.1"
+M.versao = "1.11.0"
 -- Copia "limpa" (pacotes): existe o arquivo limpa.txt na pasta. Sem letreiros, sem relatorio no chat e sem legenda de estrategia; na tela, so a central avisando perigo.
 do local f = io.open(M.pasta .. "limpa.txt", "r") M.LIMPA = f ~= nil if f then f:close() end end
-M.partes = { "fila", "agua", "pool", "gas", "fogo", "grupos", "invasao", "granadas", "esquadroes", "reposicao", "frentes", "escolta", "estimada", "adapta", "armas", "selar", "recuar", "aprender", "alvo", "alto", "moral", "dozer", "formacao", "combo", "relatorio", "guarda", "ancora", "refugio", "respiro", "direto", "foco", "botfraco", "joker", "folego", "onda", "final", "premio", "papel", "semlider", "cacada", "lado", "pinca", "sufoco", "medico", "perfil", "estilo", "giro", "lideres", "disputa", "sabota", "chegada", "forca" }
-M.cfg = { ligado = true, publico = false, nivel = 2, fila = true, grupos = true, invasao = true, granadas = true, esquadroes = true, reposicao = true, frentes = true, escolta = true, estimada = true, adapta = true, armas = true, selar = true, recuar = true, aprender = true, alvo = true, alto = true, moral = true, dozer = true, formacao = true, combo = true, relatorio = true, agua = true, pool = true, gas = true, fogo = true, guarda = true, ancora = true, refugio = true, direto = true, foco = true, botfraco = true, joker = true, folego = true, onda = true, final = true, premio = true, papel = true, semlider = true, cacada = true, lado = true, pinca = true, sufoco = true, medico = true, perfil = true, estilo = true, giro = true, lideres = true, disputa = true, sabota = true, chegada = true, forca = true, avisos = true, voz = true, letreiros = true, lugar = 1, respiro = false } -- respiro facilita: comeca desligado
+M.partes = { "fila", "agua", "pool", "gas", "fogo", "grupos", "invasao", "granadas", "esquadroes", "reposicao", "frentes", "escolta", "estimada", "adapta", "armas", "selar", "recuar", "aprender", "alvo", "alto", "moral", "dozer", "formacao", "combo", "relatorio", "guarda", "ancora", "refugio", "respiro", "direto", "foco", "botfraco", "joker", "folego", "onda", "final", "premio", "papel", "semlider", "cacada", "lado", "pinca", "sufoco", "medico", "perfil", "estilo", "giro", "lideres", "disputa", "sabota", "chegada", "forca", "gensec" }
+M.cfg = { ligado = true, publico = false, nivel = 2, fila = true, grupos = true, invasao = true, granadas = true, esquadroes = true, reposicao = true, frentes = true, escolta = true, estimada = true, adapta = true, armas = true, selar = true, recuar = true, aprender = true, alvo = true, alto = true, moral = true, dozer = true, formacao = true, combo = true, relatorio = true, agua = true, pool = true, gas = true, fogo = true, guarda = true, ancora = true, refugio = true, direto = true, foco = true, botfraco = true, joker = true, folego = true, onda = true, final = true, premio = true, papel = true, semlider = true, cacada = true, lado = true, pinca = true, sufoco = true, medico = true, perfil = true, estilo = true, giro = true, lideres = true, disputa = true, sabota = true, chegada = true, forca = true, gensec = true, avisos = true, voz = true, letreiros = true, lugar = 1, respiro = false } -- respiro facilita: comeca desligado
 M.atiradores = { 3, 4, 6 }
 M.nomes_nivel = { "leve", "tatico", "brutal" }
 -- quorum: parte do grupo que precisa chegar; calma: segundos minimos; espera: por parceiro; base/forca: gente a mais; pausa: corte na espera entre grupos; esquece: segundos ate acharem voce
@@ -138,6 +138,22 @@ function M:pulso()
 	local j = u and alive(u) and u:inventory() and u:inventory()._jammer_data
 	return j and j.effect == "feedback" or false
 end
+-- REDE DE PROTECAO (1.11): policial sem time fecha o jogo no primeiro tiro que leva de um colega. Venha de onde vier (mapa, outro mod, nos), em meio segundo ele ganha um
+-- No dono da sala o policial nasce sem time e so ganha um instantes depois. Nos convidados o proprio jogo ja da o time padrao no registro; aqui o dono faz igual, sem mandar nada pela rede.
+-- O time de verdade (do grupo ou da missao) entra por cima, como sempre. Provado em 30/12/2026: sem isto, um policial esquecido fecha o jogo sozinho em menos de meio segundo
+local function padrao(gs, u) return gs:team_data(tweak_data.levels:get_default_team_ID(u:base():char_tweak().access == "gangster" and "gangster" or "combatant")) end
+function M:rede_nasce(u)
+	local gs, m = managers.groupai:state(), u:movement()
+	if not Network:is_server() or not gs or not gs.team_data or not m or not m.team or m:team() or not u:brain() or not u:brain().on_team_set then return end
+	local t = padrao(gs, u)
+	if t then m._team = t u:brain():on_team_set(t) end
+end
+function M:rede_time(gs)
+	for _, c in pairs(gs._police or {}) do
+		local m = alive(c.unit) and c.unit:movement()
+		if m and m.team and not m:team() then gs:set_char_team(c.unit, tweak_data.levels:get_default_team_ID(tostring(c.unit:base()._tweak_table):find("gangster") and "gangster" or "combatant")) self:conta("rede_time") end
+	end
+end
 M:carrega()
 dofile(M.pasta .. "central.lua")
 dofile(M.pasta .. "arsenal.lua")
@@ -158,5 +174,6 @@ dofile(M.pasta .. "esquadrao.lua")
 dofile(M.pasta .. "cerebro.lua")
 dofile(M.pasta .. "mira.lua")
 dofile(M.pasta .. "assinatura.lua")
+dofile(M.pasta .. "gensec.lua")
 dofile(M.pasta .. "faixa.lua")
 dofile(M.pasta .. "letreiro.lua")
