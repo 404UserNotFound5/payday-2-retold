@@ -113,7 +113,7 @@ Você começa sem perícia e com arma pelada. A cada heist vencido, escolhe o qu
 <img src="assets/pt/crime-spree.svg" alt="Linha de dez heists: perícia e duas cartas a cada 2, armas a cada 3, colete e equipamento a cada 5, reforço da polícia nos heists 5, 7 e 9, esquadrão do chefe nos heists 5 e 10, baralho novo ou saque no 10. O pote chega a 55 moedas." width="100%">
 
 - **Começa pequeno e termina difícil.** Os três primeiros heists vêm do começo do modo carreira, como a Joalheria e o Bank Heist. Do heist 7 em diante, os esquadrões aparecem mais vezes. Do 9 em diante, a polícia melhora a cada dois heists.
-- **A build puxa coisas do mesmo estilo.** Quem vai para o crítico vê mais arma leve, colete leve e perícia que combina. É um empurrão, não uma promessa: uma das duas perícias oferecidas é sempre livre.
+- **A build puxa coisas do mesmo estilo.** Quem vai para o crítico vê mais arma leve, colete leve e perícia que combina, junto com as da arma que está usando. É um empurrão, não uma promessa: uma das duas perícias oferecidas é sempre livre.
 - **Sem perícia morta.** A que não faria nada com o seu equipamento nunca é oferecida. A tela mostra o seu risco de detecção, que decide se crítico e esquiva funcionam.
 - **As perícias têm raridade.** Quanto mais cara no jogo original, mais rara no começo.
 - **O pote cresce a cada heist.** De 10 em 10, dá para parar e levar tudo. Desistiu, leva 60%. Perdeu, 40%.

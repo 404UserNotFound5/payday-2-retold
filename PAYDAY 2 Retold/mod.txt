@@ -2,7 +2,7 @@
 	"name": "PAYDAY 2 Retold",
 	"description": "Police that think, squads with a leader, a clean HUD, a roguelite Crime Spree, less work per frame and modern controller aim, in a single mod.",
 	"author": "Retold project",
-	"version": "1.10",
+	"version": "1.11",
 	"blt_version": 2,
 	"priority": 2,
 	"dependencies": {

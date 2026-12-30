@@ -63,7 +63,7 @@ local function simples(self) -- pericias baratas que ele nao tem e que servem pa
 	end
 	return r
 end
-local function abertas(self) local r = {} for _, y in ipairs(self.E.B.sk) do local oferta = false for _, z in ipairs(self.E.sk or {}) do oferta = oferta or z.k == y.k end if not y.ace and not oferta then r[#r + 1] = y end end return r end
+local function abertas(self) local r, u = {}, {} for _, y in ipairs(self.E.B.sk) do local oferta = false for _, z in ipairs(self.E.sk or {}) do oferta = oferta or z.k == y.k end local p = self:pericias()[y.k] if not y.ace and not oferta then r[#r + 1] = y if p and self:combina(p) > 0 then u[#u + 1] = y end end end return u[1] and u or r end
 local function magra(self) -- a arma da build com menos acessorios, se ainda couber
 	local a, b = self.E.B.prim, self.E.B.sec
 	local x = a and b and (#(b.mods or {}) < #(a.mods or {}) and { "sec", b } or { "prim", a })

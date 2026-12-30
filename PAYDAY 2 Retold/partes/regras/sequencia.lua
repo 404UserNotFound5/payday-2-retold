@@ -215,7 +215,7 @@ end
 
 -- ---------- pericias ----------
 -- fora: so valem em silencio, ou mudam o que o jogador escolhe no inventario (segundo equipamento, serra)
-S.SEM = { jack_of_all_trades = true, portable_saw = true, carbon_blade = true, cleaner = true, chameleon = true, second_chances = true, jail_workout = true, thick_skin = true }
+S.SEM = { jack_of_all_trades = true, portable_saw = true, carbon_blade = true, cleaner = true, chameleon = true, second_chances = true, jail_workout = true }
 local CAT_ARMA = { shotgun = 1, pistol = 1, smg = 1, assault_rifle = 1, lmg = 1, minigun = 1, snp = 1, saw = 1, akimbo = 1, bow = 1, crossbow = 1, grenade_launcher = 1, flamethrower = 1 }
 local CAT_EQ = { { "sentry", "sentry_gun" }, { "trip_mine", "trip_mine" }, { "shape_charge", "trip_mine" }, { "first_aid", "first_aid_kit" }, { "doctor_bag", "doctor_bag" }, { "ammo_bag", "ammo_bag" }, { "ecm", "ecm_jammer" }, { "bodybag", "bodybags_bag" } }
 function S:pericias()
@@ -239,14 +239,14 @@ function S:pericias()
 	return r
 end
 function S:preco(k, ace) local x = self:pericias()[k] return x and x.c[ace and 2 or 1] or 1 end
--- quanto a pericia combina com a build: 3 e da sua arma; 2 vale sempre; 1 e de outra arma; 0 nao serviria para nada
+-- quanto a pericia combina com a build: 3 e da sua arma; 2 vale sempre; 0 e de arma que voce nao leva (1.11), ou nao serviria para nada
 function S:combina(x)
 	local eq = self:atual("equip")
 	if next(x.eq) and not x.eq[eq] and not x.geral and not next(x.arma) then return 0 end
 	if x.eq[eq] then return 3 end
 	if not next(x.arma) then return 2 end
 	for _, s in ipairs({ "prim", "sec" }) do local a = self:atual(s) for _, c in ipairs(a and tweak_data.weapon[a.id].categories or {}) do if x.arma[c] then return 3 end end end
-	return x.geral and 2 or 1
+	return x.geral and 2 or 0
 end
 local function por_peso(l, peso) -- sorteia um indice pelos pesos
 	local soma = 0
@@ -260,7 +260,9 @@ S.por_peso = por_peso
 function S:sorteia_pericia(h, fora, livre) -- livre = sem puxar para o rumo da build
 	local r, g, ordem = math.min(0.95, 0.25 + 0.07 * h), {}, {}
 	local ch, rumo = 0, nil if not livre then ch, rumo = self:chance_rumo() end
-	local serve = rumo and math.random() < ch and self:do_rumo(rumo, fora) or nil -- com a chance do rumo, so entram as dele
+	local par = not livre and self:par_aberto(fora)
+	if par and math.random() < 0.2 then return { k = par, ace = false } end
+	local serve = rumo and math.random() < ch and self:pericias_do_rumo(fora, r) or nil -- com a chance do rumo, so entram as dele
 	for _, x in ipairs(self:pericias()) do
 		local t
 		for _, y in ipairs(self.E.B.sk) do if y.k == x.k then t = y end end
@@ -270,7 +272,7 @@ function S:sorteia_pericia(h, fora, livre) -- livre = sem puxar para o rumo da b
 			local c = x.c[ace and 2 or 1]
 			local chave = c .. (ace and "a" or "b")
 			if not g[chave] then g[chave] = { c = c } ordem[#ordem + 1] = g[chave] end
-			table.insert(g[chave], { k = x.k, ace = ace, q = ace and q or q * self:peso_combo(x.k) })
+			table.insert(g[chave], { k = x.k, ace = ace, q = (ace and q or q * self:peso_combo(x.k)) * (self:briga(x.k) and 0.2 or 1) })
 		end
 	end
 	if #ordem == 0 then return end

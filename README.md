@@ -113,7 +113,7 @@ You start with no skills and a bare weapon. After every heist you pick what to t
 <img src="assets/en/crime-spree.svg" alt="Timeline of ten heists: a skill and two deck cards every 2, weapons every 3, armor and gear every 5, police upgrades at heists 5, 7 and 9, a boss squad at heists 5 and 10, a new deck or cash out at heist 10. The pot grows to 55 coins." width="100%">
 
 - **It starts small and ends hard.** The first three heists come from the start of career mode, like Jewelry Store and Bank Heist. From heist 7 on, squads show up more often. From heist 9 on, the police improve every two heists.
-- **Your build attracts its own kind.** If you lean toward criticals, more light guns, light vests and fitting skills show up. It is a nudge, not a promise: one of the two skills on offer is always wide open.
+- **Your build attracts its own kind.** If you lean toward criticals, more light guns, light vests and fitting skills show up, along with skills for the gun you carry. It is a nudge, not a promise: one of the two skills on offer is always wide open.
 - **No dead skills.** A skill that would do nothing with your gear is never offered. The screen shows your detection risk, which decides whether critical and dodge builds work.
 - **Skills have a rarity.** The more a skill costs in the base game, the rarer it is early on.
 - **The pot grows with each heist.** Every 10 heists you can stop and take it all. Give up and you keep 60%. Lose, 40%.

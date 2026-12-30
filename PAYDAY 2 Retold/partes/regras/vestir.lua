@@ -527,8 +527,8 @@ function T:refaz()
 	self:texto(self._p, comeco and L("VISTA-SE", "SUIT UP") or L("HEIST " .. E.h, "HEIST " .. E.h), 34, CLARO, x0, y, w * 0.34, 36)
 	self:texto(self._p, comeco and L("nova sequência, primeiro no ", "new run, first one on ") .. S:dif_nome(S:heist_da_vez()) or (E.pulo and L("pulado, próximo no ", "skipped, next on ") or L("vencido, próximo no ", "cleared, next on ")) .. S:dif_nome(S:heist_da_vez()), 18, Color.white, x0 + w * 0.27, y + 6, w * 0.44, 28)
 	self:texto(self._p, L("pote: ", "pot: ") .. E.pote .. (E.pote == 1 and L(" moeda", " coin") or L(" moedas", " coins")), 20, AMAR, x0 + w * 0.7, y + 4, w * 0.3, 30, { align = "right" })
-	local _, ru = S:rumos()
-	if ru then self:texto(self._p, L("rumo: ", "build: ") .. S:t(ru.t), 14, MUDO, x0 + w * 0.27, 28, w * 0.24, 16) end
+	local ru, ru2, _, fr = S:dupla()
+	if ru then self:texto(self._p, L("rumo: ", "build: ") .. S:t(ru.t) .. (ru2 and fr > 0 and " + " .. S:t(ru2.t) or ""), 14, MUDO, x0 + w * 0.27, 28, w * 0.24, 16) end
 	local g = E.ganhou
 	if g then
 		local l = { L("heist ", "heist ") .. g.heist }
