@@ -59,6 +59,13 @@ function S:guarda_arquivo()
 	for _, q in ipairs({ ARQ, ARQ2 }) do local a = io.open(q, "w") if a then a:write(t) a:close() end end -- um depois do outro: se o jogo cair no meio de uma gravacao, a outra esta inteira
 end
 S.M = Global.retold_seq_m or {} -- o que passa de uma sequencia para outra: marco alcancado e a vez do cosmetico garantido
+-- peca que prende o modo de tiro (tiro unico, automatico, rajada): com ela a tecla de trocar nao faz nada. Queixa do usuario em 30/12/2026: Union presa no tiro unico
+function S:trava(m) local p = tweak_data.weapon.factory.parts[m] for _, k in ipairs(p and p.perks or {}) do if tostring(k):find("^fire_mode_") then return true end end return false end
+function S:destrava() -- sequencia salva antes da 1.11.1: tira as que ja estavam nas armas
+	local function limpa(a) if type(a) ~= "table" or type(a.mods) ~= "table" then return end for i = #a.mods, 1, -1 do if self:trava(a.mods[i]) then table.remove(a.mods, i) end end end
+	local function tudo(x) if type(x) ~= "table" then return end for _, q in ipairs({ "prim", "sec" }) do limpa(type(x.B) == "table" and x.B[q]) for _, a in ipairs(type(x.O) == "table" and x.O[q] or {}) do limpa(a) end end end
+	tudo(self.E) for _, c in pairs(self.M and type(self.M.comeco) == "table" and self.M.comeco or {}) do tudo(c) end
+end
 function S:le_arquivo()
 	if Global.retold_seq ~= nil then self.E, self.M = Global.retold_seq or nil, Global.retold_seq_m or self.M return end
 	for _, q in ipairs({ ARQ, ARQ2 }) do
@@ -72,7 +79,7 @@ function S:le_arquivo()
 			break
 		end
 	end
-	if self.E then for _, k in ipairs({ "B", "O", "pos", "POL", "prox" }) do self.E[k] = type(self.E[k]) == "table" and self.E[k] or {} end self.E.B.sk = self.E.B.sk or {} end
+	if self.E then self:destrava() for _, k in ipairs({ "B", "O", "pos", "POL", "prox" }) do self.E[k] = type(self.E[k]) == "table" and self.E[k] or {} end self.E.B.sk = self.E.B.sk or {} end
 	Global.retold_seq = self.E or false
 end
 function S:dono() return Network and Network:is_server() or Global.game_settings and Global.game_settings.single_player or false end
@@ -156,7 +163,7 @@ function S:acessorios(id, n, calar, alvo) -- os pesos vem de rumo.lua
 	local por = {}
 	for _, m in ipairs(F[f].uses_parts or {}) do
 		local p, bm = F.parts[m], tweak_data.blackmarket.weapon_mods and tweak_data.blackmarket.weapon_mods[m]
-		if p and bm and not p.unatainable and not p.inaccessible and not bm.is_a_unlockable and (bm.pc or bm.pcs) and not (p.perks and tem(p.perks, "fire_mode_auto") and self:so_tiro()) and not tem(base, m) and dlc(bm.dlc or p.dlc) and p.type ~= "charm" and p.type ~= "bonus" then
+		if p and bm and not p.unatainable and not p.inaccessible and not bm.is_a_unlockable and (bm.pc or bm.pcs) and not self:trava(m) and not tem(base, m) and dlc(bm.dlc or p.dlc) and p.type ~= "charm" and p.type ~= "bonus" then
 			local nota, cala = 0, p.perks and tem(p.perks, "silencer")
 			for k, v in pairs(p.stats or {}) do nota = nota + (BOM[k] or 0) * (type(v) == "number" and v or 0) end
 			por[p.type] = por[p.type] or {}
