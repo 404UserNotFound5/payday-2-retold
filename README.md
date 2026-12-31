@@ -141,6 +141,7 @@ Regular heists also bring an optional contract that pays 20% more. You can turn 
 ## Also in regular heists
 
 - **Throwables refill on your kills.** The stronger the throwable, the more kills it costs.
+- **Change your perk deck before a heist.** The loadout tab has a tile that opens the perk deck screen.
 - **Bots take orders.** Use the button that tells a bot to stay, but look at a spot instead: the closest one goes there and holds it.
 - **Banks have private security.** A few guards hold one position right after the alarm.
 

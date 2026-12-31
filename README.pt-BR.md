@@ -135,6 +135,7 @@ Você começa sem perícia e com arma pelada. A cada heist vencido, escolhe o qu
 ## Também nos heists comuns
 
 - **Arremessável recarrega com as suas mortes.** Quanto mais forte ele é, mais mortes custa.
+- **Troque o baralho antes do heist.** A aba de equipamentos tem um quadro que abre a tela de baralhos.
 - **Os bots recebem ordens.** Use o botão de mandar um bot ficar, mas olhando para um lugar: o mais perto vai para lá e segura.
 - **Os bancos têm segurança particular.** Alguns guardas seguram uma posição logo depois do alarme.
 

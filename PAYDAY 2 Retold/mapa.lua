@@ -66,5 +66,5 @@ Retold.mapa = { -- script do jogo = que arquivos de cada parte rodam
 	["lib/states/ingamewaitingforplayers"] = { regras = { "sequencia_jogo.lua", "poderes.lua", "granada.lua" } },
 	["lib/managers/jobmanager"] = { regras = { "sequencia_jogo.lua" } },
 	["lib/managers/menu/menumanagercrimespreecallbacks"] = { regras = { "sequencia_jogo.lua" } },
-	["lib/managers/menu/missionbriefinggui"] = { regras = { "sequencia_jogo.lua" } },
+	["lib/managers/menu/missionbriefinggui"] = { regras = { "sequencia_jogo.lua", "baralho.lua" } },
 }
