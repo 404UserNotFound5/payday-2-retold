@@ -1,11 +1,11 @@
 -- PAYDAY 2 Retold: um mod so. O SuperBLT chama este arquivo para cada script do jogo, e ele roda as partes, sempre na mesma ordem.
 -- Cada parte continua com a pasta dela: por isso o ModPath muda antes de cada uma e volta no fim.
 if not Retold then
-	Retold = { raiz = ModPath, versao = "1.12", falta = {}, duplo = {} }
+	Retold = { raiz = ModPath, versao = "1.13", falta = {}, duplo = {} }
 	local R = Retold
 	-- a mesma ordem em que os mods separados carregavam. Entre a primeira e a segunda metade roda o VanillaHUD Plus, que e um mod a parte (ver ordem.lua)
-	R.cedo, R.tarde = { "policia", "medidor", "motor" }, { "controle", "regras" }
-	R.ordem = { "policia", "medidor", "motor", "controle", "regras" }
+	R.cedo, R.tarde = { "policia", "medidor", "motor" }, { "controle", "regras", "dupla" }
+	R.ordem = { "policia", "medidor", "motor", "controle", "regras", "dupla" }
 	R.antigos = { policia = "IA Tatica", medidor = "Medidor IA", motor = "Motor Leve", controle = "Controle Pro" }
 	R.opcional = { medidor = true } -- so vai na copia de quem grava as partidas
 	dofile(R.raiz .. "mapa.lua")

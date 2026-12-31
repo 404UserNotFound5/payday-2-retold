@@ -2,7 +2,7 @@
 	"name": "PAYDAY 2 Retold",
 	"description": "Police that think, squads with a leader, a clean HUD, a roguelite Crime Spree, less work per frame and modern controller aim, in a single mod.",
 	"author": "Retold project",
-	"version": "1.12",
+	"version": "1.13",
 	"blt_version": 2,
 	"priority": 2,
 	"dependencies": {
@@ -278,6 +278,10 @@
 		},
 		{
 			"hook_id": "lib/managers/menu/missionbriefinggui",
+			"script_path": "ordem.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/crimenetcontractgui",
 			"script_path": "ordem.lua"
 		},
 		{
@@ -580,6 +584,10 @@
 		},
 		{
 			"hook_id": "lib/managers/menu/missionbriefinggui",
+			"script_path": "retold.lua"
+		},
+		{
+			"hook_id": "lib/managers/menu/crimenetcontractgui",
 			"script_path": "retold.lua"
 		}
 	],

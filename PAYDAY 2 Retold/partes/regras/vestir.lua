@@ -592,7 +592,7 @@ function T:refaz()
 		y = y + 64
 	end
 	-- pecas
-	local pe_h = 146 -- heists e botoes de baixo
+	local pe_h = 146 + (self:com_contrato() and 30 or 0) -- heists, contrato e botoes de baixo
 	local linhas = #S.SLOT - (E.O.melee and 0 or 1) -- a arma branca so tem linha enquanto da para escolher
 	local regras = S:fundo_txt()
 	local lh = math.min(66, math.floor((H - y - pe_h - (regras and 20 or 0) - (#E.B.sk > 0 and 40 or 0) - (#S:policia() > 0 and 20 or 0) - ((#(E.B.rel or {}) > 0 or #S:combos() > 0 or not E.O.melee and E.B.melee) and 20 or 0)) / linhas) - 3)
@@ -705,6 +705,7 @@ local function sala_diz()
 	local x = d and d.sel and S:ref(d.sel)
 	return L("O dono da sala escolhe o heist e a polícia", "The host picks the heist and the police") .. (x and L(". Reforço marcado: ", ". Upgrade picked: ") .. S:t(x.t) or "")
 end
+function T:com_contrato() local E = S.E return E and E.ct and S:contrato(E.ct) and E.fase ~= "comeco" and not E.pulo and S:falta() ~= "chefe" and true or false end
 function T:pe(x0, y, w)
 	local E = S.E
 	local falta = S:falta()
@@ -719,6 +720,14 @@ function T:pe(x0, y, w)
 		return
 	end
 	y = y + 22
+	if self:com_contrato() then -- vale em qualquer um dos tres: por isso fica em cima dos cartoes, e nao dentro de um. Um clique aceita
+		local c = S:contrato(E.ct)
+		local pode = not E.ct_ok and E.pote >= S:aposta()
+		local p = self:botao(x0, y, w, 26, function() if S:aceita_contrato() then self:refaz() end end, { id = "contrato_pe", morto = not pode, risca = AMAR })
+		self:texto(p, L("Contrato opcional: ", "Optional contract: ") .. S:t(c.t) .. ". " .. S:t(c.d), 16, E.ct_ok and AMAR or Color.white, 12, 3, w - 190, 20)
+		self:texto(p, E.ct_ok and L("ACEITO, paga ", "ON, pays ") .. S:paga_ct(c) or not pode and L("falta pote", "not enough pot") or L("aceitar: aposta ", "accept: stake ") .. S:aposta() .. L(", paga ", ", pays ") .. S:paga_ct(c), 16, AMAR, w - 182, 3, 172, 20, { align = "right" })
+		y = y + 30
+	end
 	local preso = falta == "pericia" or falta == "policia" or falta == "bots"
 	local sala = S:da_sala()
 	for i, id in ipairs(dono and E.prox or sala and sala.prox or {}) do

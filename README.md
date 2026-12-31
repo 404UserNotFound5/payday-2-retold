@@ -136,12 +136,13 @@ You start with no skills and a bare weapon. After every heist you pick what to t
 
 If you own the DLC, or the attachment comes with the base game, it is always available and paid with cash. No stock, no continental coins.
 
-Regular heists also bring an optional contract that pays 20% more. You can turn it off.
+Regular heists also bring an optional contract that pays 20% more. You see it when you pick the heist. You can turn it off.
 
 ## Also in regular heists
 
 - **Throwables refill on your kills.** The stronger the throwable, the more kills it costs.
 - **Change your perk deck before a heist.** The loadout tab has a tile that opens the perk deck screen.
+- **Local split screen, offline.** A second player joins on the same PC with one of your other profiles. Turn it on in the Player 2 tab of the briefing. You need a controller. New and experimental: it has not been tested with real controllers yet.
 - **Bots take orders.** Use the button that tells a bot to stay, but look at a spot instead: the closest one goes there and holds it.
 - **Banks have private security.** A few guards hold one position right after the alarm.
 

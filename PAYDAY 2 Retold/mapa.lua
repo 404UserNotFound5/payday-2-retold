@@ -1,7 +1,7 @@
-Retold.sinal = { policia = "ia.lua", medidor = "medidor.lua", motor = "leve.lua", controle = "controle.lua", regras = "inventario.lua" }
+Retold.sinal = { policia = "ia.lua", medidor = "medidor.lua", motor = "leve.lua", controle = "controle.lua", regras = "inventario.lua", dupla = "dupla.lua" }
 Retold.mapa = { -- script do jogo = que arquivos de cada parte rodam
 	["lib/managers/menumanager"] = { policia = { "menu.lua" }, motor = { "menu.lua" }, controle = { "menu.lua" }, regras = { "ordens.lua", "por_cima.lua", "hud.lua", "tutorial.lua", "granada.lua" } },
-	["lib/setups/gamesetup"] = { policia = { "ia.lua" }, medidor = { "medidor.lua" }, regras = { "tutorial.lua" } },
+	["lib/setups/gamesetup"] = { policia = { "ia.lua" }, medidor = { "medidor.lua" }, regras = { "tutorial.lua" }, dupla = { "dupla.lua", "corpo.lua", "tela.lua", "olhos.lua", "vida.lua", "mundo.lua", "aba.lua", "liga.lua" } },
 	["lib/managers/enemymanager"] = { policia = { "ia.lua" }, medidor = { "medidor.lua" }, motor = { "leve.lua" } },
 	["lib/managers/group_ai_states/groupaistatebesiege"] = { policia = { "ia.lua" }, medidor = { "medidor.lua" } },
 	["lib/units/enemies/cop/actions/upper_body/copactionshoot"] = { policia = { "ia.lua" } },
@@ -57,7 +57,7 @@ Retold.mapa = { -- script do jogo = que arquivos de cada parte rodam
 	["lib/tweak_data/tweakdata"] = { regras = { "inventario.lua" } },
 	["lib/managers/skilltreemanager"] = { regras = { "inventario.lua" } },
 	["lib/managers/customsafehousemanager"] = { regras = { "inventario.lua" } },
-	["lib/setups/menusetup"] = { regras = { "tutorial.lua" } },
+	["lib/setups/menusetup"] = { regras = { "tutorial.lua" }, dupla = { "fecha.lua" } },
 	["lib/managers/menu/menuscenemanager"] = { regras = { "logo.lua", "vestir.lua" } },
 	["lib/tweak_data/crimespreetweakdata"] = { regras = { "sequencia_jogo.lua" } },
 	["lib/modifiers/basemodifier"] = { regras = { "sequencia_jogo.lua" } },
@@ -66,5 +66,6 @@ Retold.mapa = { -- script do jogo = que arquivos de cada parte rodam
 	["lib/states/ingamewaitingforplayers"] = { regras = { "sequencia_jogo.lua", "poderes.lua", "granada.lua" } },
 	["lib/managers/jobmanager"] = { regras = { "sequencia_jogo.lua" } },
 	["lib/managers/menu/menumanagercrimespreecallbacks"] = { regras = { "sequencia_jogo.lua" } },
-	["lib/managers/menu/missionbriefinggui"] = { regras = { "sequencia_jogo.lua", "baralho.lua" } },
+	["lib/managers/menu/missionbriefinggui"] = { regras = { "sequencia_jogo.lua", "baralho.lua", "contrato.lua" } },
+	["lib/managers/menu/crimenetcontractgui"] = { regras = { "contrato.lua" } },
 }
