@@ -25,11 +25,20 @@ function D.liga_olhos() -- uma vez por carregamento
 	local C = managers.controller
 	local g = C.get_default_wrapper_type
 	C.get_default_wrapper_type = function(self, ...)
+		if D.menu_de and managers.menu and managers.menu:is_active() then local c = self._wrapper_class_map[D.menu_de] if c then return c.TYPE end end -- quem abriu o menu manda nele
 		if D.pm and (D.vez == 2 or not (managers.menu and managers.menu:is_active())) then local t = D.tipo(D.vez) if t then return t end end
 		return g(self, ...)
 	end
+	local cc = C.create_controller
+	C.create_controller = function(self, nome, i, ...) if i == nil and D.menu_de and type(nome) == "string" and (nome == "dialog" or nome:find("^menu_input_")) then i = D.menu_de end return cc(self, nome, i, ...) end
 	local M = managers.menu
 	if M and M.is_pc_controller then local p = M.is_pc_controller M.is_pc_controller = function(self, ...) if D.pm and D.vez == 2 then return D.tipo(2) == "pc" end return p(self, ...) end end
+end
+function D.dialogo() local s = managers.system_menu if s and s.changed_controller_index and not s:is_active() then pcall(s.changed_controller_index, s) end end -- as perguntas "sim ou nao" tambem
+function D.pausa(i) -- Esc, ou Start de qualquer controle. O menu passa a obedecer a quem apertou, senao ele abriria e nao poderia mexer
+	if not managers.menu or managers.controller:get_default_wrapper_index() == i then return end -- o aparelho principal ja abre pelo proprio jogo
+	if not managers.menu:is_active() then D.menu_de = i D.dialogo() end
+	managers.menu:toggle_menu_state()
 end
 function D.tipo(n) -- "pc", "xb1", "ps4"
 	local i = D.aparelho and D.aparelho[n]
@@ -83,7 +92,7 @@ function D.vigia_controle(t)
 		local i = D.aparelho[n]
 		local q = i and managers.controller._wrapper_to_controller_list[i]
 		local c = q and q[1] and Input:controller(q[1])
-		if c and D.tipo(n) ~= "pc" then
+		if c and D.tipo(n) ~= "pc" and i ~= managers.controller:get_default_wrapper_index() then -- o principal o jogo ja avisa
 			local ok = c:connected()
 			if not ok and not D.caiu then
 				D.caiu = n

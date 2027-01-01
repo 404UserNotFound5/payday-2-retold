@@ -137,8 +137,16 @@ elseif S == "lib/units/cameras/fpcameraplayerbase" then
 		return x * dt * vx * mult.x * freio - gx, y * dt * vy * mult.y * freio + gy
 	end
 
+	M.POR_CAMERA = { "pt", "alvo", "ang", "preso", "mirada", "carga", "fov_livre" }
 	function FPCameraPlayerBase:_gamepad_look_function_ctl(stick, stick_mult, dt, cru, ...)
 		if not M:ativo() then return ORIG(self, stick, stick_mult, dt, cru, ...) end
+		-- cada camera guarda o proprio estado: com dois jogadores no mesmo PC, o giro, a mirada e o alvo de um nao passam para o outro
+		if M.cam ~= self then
+			if M.cam then local g = {} for _, k in ipairs(M.POR_CAMERA) do g[k] = M[k] end M.cam._cp = g end
+			local g = self._cp
+			if g or M.cam then g = g or {} for _, k in ipairs(M.POR_CAMERA) do M[k] = g[k] end end
+			M.cam = self
+		end
 		local ok, a, b = pcall(M.olha, M, self, stick_mult, dt, cru)
 		if ok then return a, b end
 		M.erros = M.erros + 1

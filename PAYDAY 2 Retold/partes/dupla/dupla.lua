@@ -36,15 +36,34 @@ function D.controles() -- indices dos controles ligados na tomada (xbox e playst
 	return r
 end
 function D.teclado() for i, c in ipairs(managers.controller._wrapper_class_map) do if c.TYPE == "pc" then return i end end return 1 end
-function D.divide() -- qual aparelho e de quem: { do 1, do 2 }. Um controle: voce fica no teclado. Dois: cada um com o seu
-	local l = D.controles()
+local function ligado(i, l) return i == D.teclado() or table.contains(l, i) end
+function D.pares() -- todas as divisoes possiveis agora, na ordem em que a aba oferece
+	local l, t, r = D.controles(), D.teclado(), {}
+	for _, i in ipairs(l) do r[#r + 1] = { t, i } end
+	for _, i in ipairs(l) do for _, j in ipairs(l) do if i ~= j then r[#r + 1] = { i, j } end end end
+	for _, i in ipairs(l) do r[#r + 1] = { i, t } end
+	return r
+end
+function D.divide() -- qual aparelho e de quem: { do 1, do 2 }. O escolhido na aba, se ainda estiver ligado; senao, o mais provavel
+	if D.aparelho then return D.aparelho[1], D.aparelho[2] end -- combinado no comeco do heist: ninguem troca de controle ao voltar da custodia
 	if D.teste then return D.teclado(), D.teclado() end
+	local l, p = D.controles(), D.cfg().par
 	if #l == 0 then return nil end
+	if p and p[1] ~= p[2] and ligado(p[1], l) and ligado(p[2], l) then return p[1], p[2] end
 	local meu = managers.controller:get_default_wrapper_index() or D.teclado()
-	if #l == 1 then return D.teclado(), l[1] end
-	if managers.controller._wrapper_class_map[meu] and managers.controller._wrapper_class_map[meu].TYPE == "pc" and not D.cfg().dois_controles then return meu, l[1] end
-	local um = l[1] for _, i in ipairs(l) do if i == meu then um = i end end
-	for _, i in ipairs(l) do if i ~= um then return um, i end end
+	if #l >= 2 and table.contains(l, meu) then for _, i in ipairs(l) do if i ~= meu then return meu, i end end end -- voce esta usando um controle e ha outro: um para cada
+	return D.teclado(), l[1]
+end
+function D.troca_par() -- a proxima divisao da lista
+	local r, a, b = D.pares(), D.divide()
+	local q = 0 for k, x in ipairs(r) do if x[1] == a and x[2] == b then q = k end end
+	if #r > 0 then D.cfg().par = r[q % #r + 1] end
+end
+function D.nome_aparelho(i)
+	if i == D.teclado() then return D.L("teclado", "keyboard") end
+	local k = 0 for n, x in ipairs(D.controles()) do if x == i then k = n end end
+	local c = managers.controller._wrapper_class_map[i]
+	return D.L("controle ", "controller ") .. k .. (c and c.TYPE == "ps4" and " (PlayStation)" or " (Xbox)")
 end
 function D.perfis() -- os kits que o jogador 2 pode usar: todos menos o do dono da partida
 	local r, m = {}, managers.multi_profile

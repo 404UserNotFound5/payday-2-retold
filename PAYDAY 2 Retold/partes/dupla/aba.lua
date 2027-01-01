@@ -26,8 +26,7 @@ function A:refaz()
 	local l = D.perfis()
 	linha(L("Tela dividida: ", "Split screen: ") .. (lig and L("LIGADA", "ON") or L("DESLIGADA", "OFF")), lig and CLARO or AZUL, function() D.alterna() end)
 	if n == 0 and not D.teste then linha(L("Ligue um controle para o jogador 2.", "Connect a controller for player 2."), VERM, nil, 18)
-	elseif n >= 2 then linha(L("Você: ", "You: ") .. (D.cfg().dois_controles and L("controle", "controller") or L("automático", "automatic")), AZUL, function() D.cfg().dois_controles = not D.cfg().dois_controles end, 18)
-	else linha(L("Você no teclado, jogador 2 no controle.", "You on the keyboard, player 2 on the controller."), MUDO, nil, 18) end
+	elseif not D.teste then local a, b = D.divide() linha(L("Você: ", "You: ") .. D.nome_aparelho(a) .. L("   Jogador 2: ", "   Player 2: ") .. D.nome_aparelho(b) .. L("   (trocar)", "   (change)"), AZUL, function() D.troca_par() end, 18) end
 	y = y + 6
 	linha(L("Kit do jogador 2 (diferente do seu):", "Player 2's kit (not yours):"), MUDO, nil, 18)
 	if #l == 0 then linha(L("Crie outro perfil no inventário.", "Create another profile in the inventory."), VERM, nil, 18) end

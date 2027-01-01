@@ -167,6 +167,7 @@ function D.vivo_e_jogando() -- da para o jogador 2 entrar?
 end
 function D.passo(t, dt)
 	D.zera()
+	if D.menu_de and not (managers.menu and managers.menu:is_active()) then D.menu_de = nil D.dialogo() end
 	if not D.pm then
 		if D.falhou or not D.ligado() or not D.vivo_e_jogando() then D.espera = nil return end
 		if not D.tela.aberta and not D.pronto_para_dois() then -- so olha uma vez por heist
@@ -254,9 +255,11 @@ function D.liga_classes() -- no primeiro quadro da partida: antes disso algumas 
 	function IngameWaitingForRespawnState:at_enter(...)
 		if not D.pm then return ae(self, ...) end
 		local O = managers.overlay_effect
+		local C = managers.controller
 		O.play_effect = function() end
+		C.get_default_wrapper_index = function(...) return D.aparelho and D.aparelho[1] or getmetatable(C).get_default_wrapper_index(...) end -- quem esta preso troca de camera com o proprio aparelho
 		local r = { pcall(ae, self, ...) }
-		O.play_effect = nil
+		O.play_effect, C.get_default_wrapper_index = nil, nil
 		if not r[1] then error(r[2], 0) end
 		return unpack(r, 2)
 	end
@@ -283,6 +286,6 @@ function D.liga_classes() -- no primeiro quadro da partida: antes disso algumas 
 		managers.rumble:register_controller(self._controller, self._rumble_pos_callback)
 		managers.controller:set_ingame_mode("main")
 		-- Esc no teclado e Start em qualquer controle abrem a pausa
-		self._controller:add_trigger("toggle_menu", function() if managers.menu and managers.controller:get_default_wrapper_index() ~= (dois and b or a) then managers.menu:toggle_menu_state() end end)
+		self._controller:add_trigger("toggle_menu", function() D.pausa(dois and b or a) end)
 	end
 end
