@@ -183,7 +183,7 @@ function D.passo(t, dt)
 	end
 	if D.a_tirar then D.a_tirar = nil D.tira_unidade() D.tela.solta(2) D.tela.estado("preso") end
 	if D.u2 and not alive(D.u2) then D.u2 = nil end
-	if D.pm then D.com2(function() D.pm:update(t, dt) end) D.anda_ambiente(t, dt) D.vigia_controle(t) end
+	if D.pm then D.com2(function() D.pm:update(t, dt) end) D.anda_ambiente(t, dt) D.vigia_controle(t) D.confere_corpos(t) end
 	if D.u2 then D.com2(function() ObjectInteractionManager.update(D.int, t, dt) end) D.solto(D.u2) end
 	-- quem nasceu de novo (o jogador 1 voltou da custodia) precisa da metade e do corpo dele
 	local u1 = D.unidade(1)
@@ -270,6 +270,18 @@ function D.liga_classes() -- no primeiro quadro da partida: antes disso algumas 
 	for _, C in ipairs({ rawget(_G, "VictoryState"), rawget(_G, "GameOverState") }) do Hooks:PreHook(C, "at_enter", "Retold_dupla_acabou", function() D.vai_embora() end) end
 	local q = GameSetup.quit
 	function GameSetup:quit(...) if D.teve_corpo and not Global.retold_fecha then Global.retold_fecha = true return self:load_start_menu() end return q(self, ...) end
+	-- menu, pergunta ou conversa aberta: o jogo so desligava o controle do jogador 1, e o 2 continuava andando e atirando
+	local sc = GameStateMachine._set_controller_enabled
+	function GameStateMachine:_set_controller_enabled(v, ...)
+		local r = sc(self, v, ...)
+		if D.pm then for n = 1, 2 do local u = D.unidade(n) local c = u and alive(u) and u:base():controller() if c then c:set_enabled(self:is_controller_enabled()) end end end
+		return r
+	end
+	-- caixa-preta: poucas linhas no registro do jogo. Se cair na casa de alguem, da para saber o que cada um fazia (testa.py coleta)
+	function D.nota(n, t) if D.pm then log("[Retold] dupla ev j" .. tostring(n) .. " " .. tostring(t)) end end
+	Hooks:PostHook(PlayerMovement, "change_state", "Retold_dupla_nota", function(self, e) local n = D.de(self._unit) if n then D.nota(n, e) end end)
+	local ii = BaseInteractionExt.interact_start
+	function BaseInteractionExt:interact_start(quem, ...) local n = D.pm and D.de(quem) if n then D.nota(n, "usa " .. tostring(self.tweak_data)) end return ii(self, quem, ...) end
 	-- um ouvido so: o do jogador 1. A camera do 2 nao pega o som para ela
 	local so, sr = PlayerCamera._setup_sound_listener, PlayerCamera.remove_sound_listener
 	function PlayerCamera:_setup_sound_listener() if D.nascendo then self._ret_surda = true return end return so(self) end

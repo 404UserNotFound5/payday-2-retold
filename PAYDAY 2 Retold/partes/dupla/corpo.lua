@@ -63,7 +63,7 @@ function D.liga_rede() -- uma vez por carregamento, so com segundo jogador
 	if D.rede then return end
 	D.rede = true
 	local o = NetworkBaseExtension.send
-	function NetworkBaseExtension:send(msg, ...) if D.u2 and (self._unit == D.u2 or self._unit == D.unidade(1)) then D.eco(self._unit, msg, ...) return end return o(self, msg, ...) end
+	function NetworkBaseExtension:send(msg, ...) if D.pm and self._unit and (self._unit == D.u2 or self._unit == D.unidade(1)) then D.eco(self._unit, msg, ...) return end return o(self, msg, ...) end
 	-- quem e o dono deste corpo?
 	local S = BaseNetworkSession
 	local p = S.peer_by_unit function S:peer_by_unit(u) local n = u and D.dono[u:key()] if n then return D.par_de(n) end return p(self, u) end
@@ -127,6 +127,27 @@ function D.faz_corpo(n)
 		pcall(function() u:camera()._sync_dir.yaw = -999 end)
 	end)
 	return c
+end
+-- rede de seguranca: se uma mensagem se perder, o corpo fica com a arma, o estado ou o lugar errado. Confere duas vezes por segundo e so corrige o que continua errado na conferencia seguinte
+local torto = {}
+function D.confere_corpos(t)
+	if D.t_conf and t >= D.t_conf and t - D.t_conf < 0.5 then return end
+	D.t_conf = t
+	for n = 1, 2 do
+		local u, c = D.unidade(n), D.corpos[n]
+		if u and alive(u) and c and alive(c) then
+			local function ve(nome, errado, f) local k = n .. nome if not errado then torto[k] = nil return end torto[k] = (torto[k] or 0) + 1 if torto[k] >= 2 then torto[k] = nil D.com(n, function() local ok, e = pcall(f) if not ok then D.diz("conferir " .. nome .. ": " .. tostring(e)) end end) end end
+			local m, e = c:movement(), u:movement():current_state_name()
+			ve("lugar", mvector3.distance(c:position(), u:position()) > 500, function() -- apaga o caminho velho e poe o corpo no lugar: com uma mensagem so, ele ainda terminava o caminho antigo antes
+				m._movement_path, m._movement_history = {}, {}
+				if m._perform_movement_action_teleport_end then m:set_position(D.recua(m, u:position())) end
+				u:network():send("action_teleport", u:position())
+			end)
+			ve("estado", m._state ~= e and m["_sync_movement_state_" .. tostring(e)], function() u:network():send("sync_player_movement_state", e, u:character_damage():down_time(), u:id()) end)
+			local a, b = u:inventory():equipped_unit(), c:inventory():equipped_unit()
+			ve("arma", a and alive(a) and a:base()._factory_id and not (b and alive(b) and (b:base()._factory_id or ""):gsub("_npc$", "") == a:base()._factory_id), function() u:inventory():_send_equipped_weapon() end)
+		end
+	end
 end
 function D.roupa(n) -- mascara, terno e colete do dono
 	local c, par, u = D.corpos[n], D.par_de(n), D.unidade(n)

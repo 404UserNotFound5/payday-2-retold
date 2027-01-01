@@ -62,7 +62,7 @@ function M:vale()
 	self.vv = ok and v or false
 	return self.vv
 end
-function M:ativo(p) return self.cfg.ligado and self.cfg[p] and (self.erros[p] or 0) < 3 and self:vale() end
+function M:ativo(p) local st = rawget(_G, "setup") if st and (st.__quit or st.__exec) then return false end return self.cfg.ligado and self.cfg[p] and (self.erros[p] or 0) < 3 and self:vale() end
 function M:conta(k, n) self.cont[k] = (self.cont[k] or 0) + (n or 1) end
 -- Roda f protegida. Depois de 3 erros a parte se desliga ate o proximo mapa.
 function M:tenta(p, f, ...)

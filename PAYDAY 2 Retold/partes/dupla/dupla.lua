@@ -136,6 +136,11 @@ function D.prepara() -- uma vez por carregamento, e so quando ha segundo jogador
 	embrulha(FPCameraPlayerBase, "_parent_unit")
 	-- tarefa atrasada criada na vez do 2 roda na vez do 2
 	local a = EnemyManager.add_delayed_clbk
+	-- alguns temporizadores tem nome fixo, porque o jogo so espera um jogador. Com dois, quem se soltava do choque apagava o do outro, e o que sobrava derrubava alguem depois (queda achada pelo testador)
+	local function meu(id) if D.vez == 2 and type(id) == "string" and (id:find("^PlayerTased_") or id:find("^PlayerArrested_") or id:find("^PlayerManager") or id:find("^copr_ability")) then return id .. "#2" end return id end
+	D.nome_do_relogio = meu
+	for _, k in ipairs({ "add_delayed_clbk", "remove_delayed_clbk", "reschedule_delayed_clbk", "force_delayed_clbk", "is_clbk_registered", "get_delayed_clbk_exec_t" }) do local o = EnemyManager[k] if o then EnemyManager[k] = function(self, id, ...) return o(self, meu(id), ...) end end end
+	a = EnemyManager.add_delayed_clbk
 	function EnemyManager:add_delayed_clbk(id, f, t, ...) if D.vez == 2 and f then local g = f f = function(...) return D.com2(g, ...) end end return a(self, id, f, t, ...) end
 	-- dano causado pelo 2 (tiro que demora, explosao, fogo) conta com as pericias dele
 	for _, k in ipairs({ "damage_bullet", "damage_fire", "damage_explosion", "damage_melee", "damage_simple", "damage_tase", "damage_dot" }) do
