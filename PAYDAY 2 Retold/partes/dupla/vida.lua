@@ -24,17 +24,29 @@ local function nome_livre() -- toma o lugar de um bot da casa; depois qualquer d
 	end
 	return bot or vago or outro or managers.criminals:get_free_character_name()
 end
-function D.carrega() -- mascara, arma branca e arremessavel dos dois, na mao e no corpo. Sem isto o jogo cai ao criar a peca
-	local R = managers.dyn_resource
-	local U = Idstring("unit")
-	local function um(n) if not n then return end local i = type(n) == "string" and Idstring(n) or n if DB:has(U, i) and not PackageManager:has(U, i) then R:load(U, i, R.DYN_RESOURCES_PACKAGE, nil) end end
+-- Uma peca so fica carregada enquanto alguem a segura. "Ja esta carregada" nao basta: era de um bot ou do menu, que a soltava depois, e o jogo caia ao cria-la (mascara do Wolf, 1/1/2027)
+Global.retold_seguras = Global.retold_seguras or {} D.seguras = Global.retold_seguras -- o jogo tambem guarda a lista dele entre partidas
+function D.segura(n)
+	if not n then return end
+	local U, i, R = Idstring("unit"), type(n) == "string" and Idstring(n) or n, managers.dyn_resource
+	if D.seguras[i:key()] or not DB:has(U, i) then return end
+	D.seguras[i:key()] = true
+	R:load(U, i, R.DYN_RESOURCES_PACKAGE, nil)
+end
+function D.carrega() -- tudo o que as animacoes em primeira pessoa criam para os dois. Cada bloco separado: uma falha num nao pode deixar os outros por carregar
+	local um = D.segura
+	local function bloco(nome, f) local ok, e = pcall(f) if not ok then D.diz("carregar " .. nome .. ": " .. tostring(e)) end end
 	for n = 1, 2 do D.com(n, function()
 		local B = managers.blackmarket
-		local m = B:equipped_mask() if m then pcall(function() um(B:mask_unit_name_by_mask_id(B:get_real_mask_id(m.mask_id, n), n)) end) end
-		local w = tweak_data.blackmarket.melee_weapons[B:equipped_melee_weapon()] if w then um(w.unit) um(w.third_unit) end
-		local g = tweak_data.blackmarket.projectiles[B:equipped_grenade()] if g then um(g.unit) um(g.sprint_unit) um(g.unit_dummy) um(g.local_unit) end
+		bloco("mascara", function() local m = B:equipped_mask() if m then um(B:mask_unit_name_by_mask_id(B:get_real_mask_id(m.mask_id, n), n)) end end)
+		bloco("arma branca", function() local w = tweak_data.blackmarket.melee_weapons[B:equipped_melee_weapon()] if w then um(w.unit) um(w.third_unit) end end)
+		bloco("arremessavel", function() local g = tweak_data.blackmarket.projectiles[B:equipped_grenade()] if g then um(g.unit) um(g.sprint_unit) um(g.unit_dummy) um(g.local_unit) end end)
+		bloco("cartucho", function() for _, a in ipairs({ B:equipped_primary(), B:equipped_secondary() }) do
+			local t = a and tweak_data.weapon[a.weapon_id] local r = t and t.animations and t.animations.reload_shell_data
+			if r then um(r.unit_name) for _, x in ipairs(r.ammo_units or {}) do um(x) end end
+		end end)
 	end) end
-	um("units/payday2/masks/msk_fps_back_straps/msk_fps_back_straps")
+	for _, x in ipairs({ "units/payday2/masks/msk_fps_back_straps/msk_fps_back_straps", "units/payday2/weapons/wpn_fps_shell/wpn_fps_shell", "units/payday2/weapons/wpn_fps_taser_hooks/wpn_fps_taser_hooks", "units/equipment/handcuffs_first_person/handcuffs_first_person" }) do um(x) end
 end
 local function nasce(pos, rot, estado)
 	local s = managers.network:session()
@@ -66,11 +78,12 @@ local function nasce(pos, rot, estado)
 		if x.data.ai then local _, u = managers.groupai:state():remove_one_teamAI(D.nome) if alive(u) then World:delete_unit(u) end end
 		if cr:is_taken(D.nome) then cr:remove_character_by_name(D.nome) end
 	end
+	D.carrega()
 	D.nascendo = true
 	D.pm._current_state = nil
 	local ch = tweak_data.blackmarket.characters[D.par:character_id()] or tweak_data.blackmarket.characters.locked
 	local fps = Idstring(ch.fps_unit)
-	if not PackageManager:has(Idstring("unit"), fps) then managers.dyn_resource:load(Idstring("unit"), fps, managers.dyn_resource.DYN_RESOURCES_PACKAGE, nil) end
+	D.segura(fps)
 	local u = D.com2(function() return World:spawn_unit(fps, pos, rot) end)
 	D.u2 = u
 	D.pm._players = { u }
@@ -194,7 +207,7 @@ function D.passo(t, dt)
 		local v = tweak_data.player.damage.automatic_respawn_time
 		if v and Application:time() - D.preso > v and u1 and alive(u1) then local p, r = D.lugar_de_1() pcall(function() managers.trade:remove_from_trade(D.nome) end) D.volta_da_custodia(p, r) end
 	end
-	D.isenta_novos(t) D.corta()
+	D.isenta_novos(t) D.refaz_isencao() D.corta()
 	D.bolsas()
 	D.tela.pinta(t, dt)
 end

@@ -100,7 +100,7 @@ function D.faz_corpo(n)
 	local base = D.CORPO[ch.fps_unit:match("[^/]+$")] or C1
 	if not DB:has(Idstring("unit"), Idstring(base)) then base = C1 end
 	local nome = Idstring(base)
-	if not PackageManager:has(Idstring("unit"), nome) then managers.dyn_resource:load(Idstring("unit"), nome, managers.dyn_resource.DYN_RESOURCES_PACKAGE, nil) end
+	D.segura(nome)
 	D.fazendo = n
 	local ok, c = pcall(function() return World:spawn_unit(nome, u:position() - u:rotation():y() * D.ATRAS, u:rotation()) end)
 	if not ok or not c then D.fazendo = nil D.diz("corpo " .. tostring(c)) return end
@@ -206,7 +206,33 @@ function D.liga_armas()
 	end
 end
 -- Os bracos nunca podem ser marcados: a lista deles e feita ANTES de cada passada
-function D.isenta_mundo() D.vistos = {} D.isenta_novos() end
+-- A busca do motor nao devolve tudo (medido: 95 das 2677 pecas do mapa faltavam: caixas, lixo, cornijas), e essas sumiam e voltavam conforme a distancia entre os jogadores. A lista do proprio mapa completa
+function D.isenta_mundo()
+	D.liga_salas()
+	D.vistos = {} D.isenta_novos()
+	local v, W = D.vistos, managers.worlddefinition
+	for _, u in pairs(W and W._all_units or {}) do if alive(u) and not v[u:key()] then v[u:key()] = true isenta(u, true) end end
+end
+-- Peca escondida e mostrada de novo (salas do mapa, portas, vidros) perde a isencao: estantes inteiras sumiam quando os jogadores se aproximavam. As salas avisam na hora; o resto e refeito aos poucos
+function D.liga_salas()
+	if D.salas then return end
+	D.salas = true
+	local function olha(_, u) if D.tela.aberta and alive(u) and D.vistos and D.vistos[u:key()] and u:visible() then isenta(u, true) end end
+	if PortalUnitGroup then Hooks:PostHook(PortalUnitGroup, "_change_visibility", "Retold_dupla_sala", olha) end
+	if managers.portal then local o = managers.portal.change_visibility managers.portal.change_visibility = function(self, u, ...) local r = o(self, u, ...) olha(self, u) return r end end
+end
+function D.refaz_isencao() -- uma volta completa a cada poucos segundos
+	local L = D.volta
+	if not L or D.volta_i > #L then
+		if not D.vistos then return end
+		L = World:find_units_quick("all") for _, u in pairs(managers.worlddefinition and managers.worlddefinition._all_units or {}) do L[#L + 1] = u end
+		D.volta, D.volta_i = L, 1
+		D.volta_meus = D.bracos({})
+	end
+	if D.volta_i % 120 == 1 then D.volta_meus = D.bracos({}) end
+	for i = D.volta_i, math.min(#L, D.volta_i + 11) do local u = L[i] if alive(u) and not D.volta_meus[u:key()] and D.vistos[u:key()] then isenta(u, true) end end
+	D.volta_i = D.volta_i + 12
+end
 function D.isenta_novos(t) -- o que nasce depois: policia, arma largada, bolsa, porta quebrada. Aos poucos, sem pesar
 	if t and D.t_novos and t - D.t_novos < 0.25 and t > D.t_novos then return end
 	D.t_novos = t
